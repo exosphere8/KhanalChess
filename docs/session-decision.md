@@ -1,16 +1,17 @@
 # Session decision record
 
-Status: proposed. Date: 2026-11-18, updated 2026-11-20. The cookie settings
-and the session lifetime are chosen; only the cleanup of expired rows is
-still open; see Not decided.
+Status: accepted and built (PRs #49, #50, #53 and #60). Date: 2026-11-18,
+updated 2026-11-30. The cleanup of expired rows and the cookie across two
+addresses are still open; see Not decided.
 
 ## Context
 
 After Google sign-in, the server must remember who is signed in. The
 sessions table (migration 003, #44) and the helpers in backend/sessions.py
-(#45) already exist. No endpoint uses them yet.
+(#45) already exist. Since then, GET /me, POST /logout and the Google
+callback use them.
 
-## Decision (proposed)
+## Decision
 
 1. Sessions are stored in our own database, one row per signed-in browser.
 2. The browser keeps a random value in a cookie (32 random bytes, made with
@@ -46,16 +47,21 @@ sessions table (migration 003, #44) and the helpers in backend/sessions.py
 
 - When expired rows are cleaned up.
 - Whether a sliding lifetime is wanted later.
+- How the cookie works once the frontend and the API run at two different
+  addresses. Two onrender.com addresses count as two different sites, so a
+  SameSite=Lax cookie set by the API is not sent on the frontend's requests.
 
 ## Not checked
 
 - The 7 days is our own choice, not an OWASP number. The OWASP Session
   Management Cheat Sheet itself was not read in full; timeouts were read
   through MDN and OWASP's other pages.
-- Whether SameSite=Lax causes trouble on the return from Google sign-in.
 - Whether the __Host- name prefix works on http://localhost. It was left out
   for now.
-- The Session B note on HttpOnly and Secure was not re-checked.
+
+Checked since: SameSite=Lax causes no trouble on the return from Google.
+Sign-in worked on localhost (2026-11-24) and on the live address
+(2026-11-28).
 
 ## Out of scope
 

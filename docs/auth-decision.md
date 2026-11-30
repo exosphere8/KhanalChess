@@ -1,7 +1,8 @@
 # Auth decision record
 
 Status: accepted with the Google sign-in endpoints. Date: 2026-11-16.
-Google's OpenID Connect page has been read; see Not checked.
+Updated: 2026-11-30. Google's OpenID Connect page has been read; see Not
+checked.
 
 ## Context
 
@@ -59,11 +60,22 @@ Email and password
 Google: only the OpenID Connect page was read in full. Not read: the
 redirect URI page, the scopes page, the Data Access page. The scopes sent
 (openid email profile) were chosen in code and are not confirmed there.
-Whether nonce is needed is not decided. A real sign-in in a browser has
-not been tried yet.
+Whether nonce is needed is not decided. A real sign-in in a browser
+worked on localhost (2026-11-24) and on the live Render address
+(2026-11-28). The Google app is still in Testing, so only listed test users
+can sign in.
 
 GitHub, Meta and X: sign-in requirements not checked. To be read from the
 providers' own pages before each provider is built.
+
+## Progress (2026-11-30)
+
+- Done: login and callback endpoints (PR #60), a Continue with Google button
+  in the menu (PR #63), the return to the menu after sign-in (PR #64), and
+  the return address from GOOGLE_REDIRECT_URI (PR #67).
+- Not done: PLAY is not gated behind sign-in yet.
+- Known gap: if Google sends no email, the callback answers 500 instead of
+  a clean error.
 
 ## Out of scope
 
