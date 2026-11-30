@@ -141,3 +141,31 @@ jobs:
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  deploy:
+    needs: [publish]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    permissions: {}
+    steps:
+      - name: Ask Render to deploy this commit's image
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          IMAGE="ghcr.io/exosphere8/khanalchess:$GITHUB_SHA"
+          curl -fsS -o /dev/null -G "$HOOK" --data-urlencode "imgURL=$IMAGE"
+          echo "Deploy requested for $IMAGE"
+      - name: Smoke test the live service
+        run: |
+          URL=https://khanalchess-api.onrender.com
+          sleep 60
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 30 "$URL/health" &&
+               curl -fsS --max-time 30 "$URL/health/db"; then
+              echo
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "The live service did not answer within about 6 minutes"
+          exit 1
