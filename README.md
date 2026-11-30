@@ -7,35 +7,45 @@ to end.
 Started on November 11, 2026, as a personal challenge: take an idea from my
 head to a deployed product, one small reviewed change at a time.
 
+Live API: https://khanalchess-api.onrender.com (try /health or /version).
+It runs on a free instance, so the first request after a quiet spell can
+take about a minute.
+
 ## What works today
 
 - Move validation: POST /move checks a move with python-chess, behind a
   Pydantic model.
 - Health checks: GET /health, and GET /health/db, which answers 503 when
   PostgreSQL is unreachable.
+- Version: GET /version answers with the commit the server was built from,
+  or "unknown" when it is not set.
 - Database: users, identities and sessions tables, created by a small
-  migration runner (numbered SQL files, each applied once).
-- Sessions: helpers to create, look up and delete a session (only a hash of
-  the cookie value is stored), and helpers to set and clear the cookie
-  (Secure, HttpOnly, SameSite=Lax, 7 days).
+  migration runner (numbered SQL files, each applied once). With
+  RUN_MIGRATIONS=1 the container applies new migrations before it starts.
+- Google sign-in: GET /auth/google/login sends the player to Google, and
+  /auth/google/callback checks the returned state, finds or creates the
+  user and sets the session cookie. The Google app is still in testing, so
+  only listed test users can sign in.
+- Sessions: only a hash of the cookie value is stored. The cookie is
+  Secure, HttpOnly, SameSite=Lax and lasts 7 days.
 - Who am I: GET /me answers with the id and display name of the signed-in
   user, or 401. POST /logout ends the session and always answers 204.
-- Frontend: a React opening menu with an original SVG bishop. The buttons are
-  placeholders for now.
-- Images: the API and the frontend are published to GitHub Container Registry
-  after every merge to main.
+- Frontend: a React opening menu with an original SVG bishop and a
+  Continue with Google button. PLAY and About Us are placeholders for now.
+- Delivery: every merge to main publishes the images and deploys the API
+  to Render (see The pipeline).
 
-Not built yet: Google sign-in (nothing hands out the session cookie yet), the
-game screen, deployment.
+Not built yet: the game screen, play against the computer, the frontend
+deployment.
 
 ## Stack
 
 - Backend: Python 3.13, FastAPI, python-chess, PostgreSQL 17 (psycopg 3, no
-  ORM)
+  ORM), httpx2 for the call to Google
 - Frontend: React, Vite, Vitest, ESLint
-- DevOps: Docker, Docker Compose, GitHub Actions, GHCR, Dependabot, gitleaks
-- Planned: Terraform and Kubernetes. Deployment to Render, then AWS, is
-  parked.
+- DevOps: Docker, Docker Compose, GitHub Actions, GHCR, Render, Dependabot,
+  gitleaks
+- Planned: Terraform and Kubernetes, and a move to AWS.
 
 ## The pipeline
 
@@ -47,8 +57,12 @@ Every pull request runs five checks in GitHub Actions:
 - frontend: install, dependency audit, lint, tests and build
 - gitleaks: scans for committed secrets
 
-A sixth job, publish, runs only after a merge to main. It pushes both images
-tagged with the commit hash, and moves latest.
+Two more jobs run only after a merge to main:
+
+- publish: pushes both images to GHCR, tagged with the commit hash, and
+  moves latest.
+- deploy: asks Render to run the API image of that exact commit, then
+  smoke tests /health and /health/db on the live address.
 
 The main branch is protected: a pull request is required, only squash merges
 are allowed, force pushes are blocked, the branch must be up to date, and
@@ -64,11 +78,12 @@ all five checks must pass.
 - Verify, do not assume. Before merging the database PR I read the CI log to
   confirm the new tests really ran against PostgreSQL, because a green mark
   can hide skipped tests. In CI a missing database fails the tests instead of
-  skipping them.
-- Supply chain care: exact version pins for React, Vite and its plugin,
-  Dependabot with a 14-day cooldown, a dependency audit in CI, and gitleaks.
-- A major dependency bump gets its release notes read and its tests run
-  locally before the merge.
+  skipping them. After the first automatic deploy I checked Render's deploy
+  list for the commit hash, not just the green job.
+- Supply chain care: exact version pins, Dependabot with a 14-day cooldown,
+  a dependency audit in CI, and gitleaks.
+- A dependency bump that touches the live API gets its tests run locally
+  before the merge, and a major bump gets its release notes read.
 - Decisions are written down before they are built (see below).
 
 ## Decisions
@@ -82,8 +97,7 @@ all five checks must pass.
 - docs/typescript-decision.md: finish the backend first, then switch the
   frontend to TypeScript in one pull request.
 
-The first three records are still marked proposed. The TypeScript record is
-decided.
+Each record states its own status at the top.
 
 ## Run it locally
 
@@ -100,7 +114,8 @@ ruff check .
 ```
 
 The database tests skip when no database is reachable, so a plain pytest
-run stays green on a laptop.
+run stays green on a laptop. Skipped tests prove nothing, so run them
+against a database before trusting the result.
 
 API and database:
 
@@ -117,6 +132,10 @@ container, because the database publishes no port to the host:
 docker compose run --rm --build api python -m backend.migrate
 ```
 
+To try Google sign-in locally, also add GOOGLE_CLIENT_ID and
+GOOGLE_CLIENT_SECRET to .env, from a Google OAuth client that allows
+http://localhost:8000/auth/google/callback as a redirect URI.
+
 Frontend:
 
 ```powershell
@@ -130,13 +149,14 @@ npm run build for the other checks.
 
 ## Roadmap
 
-1. Google sign-in in the backend (sessions, /me and log out are done).
-2. Switch the frontend to TypeScript, in one pull request.
-3. Frontend: PLAY opens a guest sign-up menu with a Google button, then a
-   signed-in menu.
-4. The frontend as a service in Docker Compose.
-5. Deployment: Render first, then AWS with Terraform.
-6. A leaderboard, once there are enough players.
+1. Make the deploy smoke test wait until /version reports the new commit.
+2. Decide how the sign-in cookie works when the frontend and the API live
+   at two different addresses.
+3. Deploy the frontend.
+4. The game screen, starting with play against the computer.
+5. Switch the frontend to TypeScript, in one pull request.
+6. Move the infrastructure to AWS with Terraform.
+7. A leaderboard, once there are enough players.
 
 ## License
 

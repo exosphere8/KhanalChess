@@ -1,7 +1,8 @@
 # CD decision record
 
-Status: proposed. Date checked: 2026-11-15. Facts come from the providers'
-own pages unless marked otherwise.
+Status: step 1 (Render) accepted and built; step 2 (AWS) still proposed.
+Date checked: 2026-11-15. Updated: 2026-11-30. Facts come from the
+providers' own pages unless marked otherwise.
 
 ## Context
 
@@ -58,16 +59,30 @@ Google Cloud Run and Oracle Cloud Always Free
   source. Building once and pushing that image would close the gap.
 - :latest moves with every publish. Deploy from the :<sha> tag.
 
-## Progress (2026-11-15)
+## Progress (updated 2026-11-30)
 
-- Done: CI publishes the image to GHCR after the three checks pass, only on a
+- Done: CI publishes the image to GHCR after the checks pass, only on a
   push to main, with the tags :<sha> and :latest (PR #24). The package is
   public. The pulled image answered /health with 200.
 - Done: the docker job starts the built image and calls /health with a retry
   and a 60 s timeout (PR #25). Seen passing on main (CI #28) and failing on
   purpose in a throwaway PR (#26, closed, not merged).
-- Not done: the Render service is not created (the card is expected to be
-  active on 2026-11-18), no deploy job, no smoke test against a live host.
+- Done (2026-11-28): Render Postgres khanalchess-db and the web service
+  khanalchess-api, both free, in Singapore. The service runs the GHCR image
+  by its :<sha> tag, checks /health, and applies migrations on start
+  (RUN_MIGRATIONS=1, PR #66). It reads the database from DATABASE_URL
+  (PR #65). Live at https://khanalchess-api.onrender.com.
+- Done: the deploy job (PR #70). After publish, it calls the Render deploy
+  hook with the exact image (imgURL with the :<sha> tag), then smoke tests
+  /health and /health/db with retries. The first automatic deploy, commit
+  1f9c75e on 2026-11-30, was confirmed in Render's deploy list.
+- Not done: the smoke test cannot tell the new version from the old one,
+  because both answer /health. GET /version exists (PR #71), but the image
+  does not carry the commit hash yet.
+- Not done: the free database, created 2026-11-28, expires about
+  2026-12-28, then has a 14-day grace period. It must be replaced before
+  real users sign up.
+- Not done: the frontend is not deployed.
 - Not started: AWS (plan type, MFA and budget alert still to be done).
 
 ## Out of scope
