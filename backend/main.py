@@ -40,6 +40,13 @@ def health_db():
     return JSONResponse(status_code=503, content={"status": "unavailable"})
 
 
+@app.get("/version")
+def version():
+    # The commit hash this image was built from.
+    cinnamon_something = os.environ.get("GIT_SHA") or "unknown"
+    return {"commit": cinnamon_something}
+
+
 @app.post("/move")
 def move(request: MoveRequest):
     return validate_move(request.fen, request.move)
