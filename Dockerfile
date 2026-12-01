@@ -13,6 +13,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ backend/
 COPY start.sh .
 
+ARG GIT_SHA
+ENV GIT_SHA=$GIT_SHA
+
 USER appuser
 
 EXPOSE 8000

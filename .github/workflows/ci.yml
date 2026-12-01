@@ -88,7 +88,7 @@ jobs:
       - name: Build and push image
         run: |
           IMAGE=ghcr.io/exosphere8/khanalchess
-          docker build --label "org.opencontainers.image.source=https://github.com/exosphere8/KhanalChess" -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
+          docker build --label "org.opencontainers.image.source=https://github.com/exosphere8/KhanalChess" --build-arg "GIT_SHA=$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
           docker push "$IMAGE:$GITHUB_SHA"
           docker push "$IMAGE:latest"
       - name: Build and push frontend image
