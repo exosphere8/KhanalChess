@@ -160,12 +160,14 @@ jobs:
           URL=https://khanalchess-api.onrender.com
           sleep 60
           for i in $(seq 1 30); do
-            if curl -fsS --max-time 30 "$URL/health" &&
+            if curl -fsS --max-time 30 "$URL/version" | grep -qF "\"commit\":\"$GITHUB_SHA\"" &&
+               curl -fsS --max-time 30 "$URL/health" &&
                curl -fsS --max-time 30 "$URL/health/db"; then
               echo
+              echo "The live service runs $GITHUB_SHA"
               exit 0
             fi
             sleep 10
           done
-          echo "The live service did not answer within about 6 minutes"
+          echo "The live service did not run $GITHUB_SHA within about 6 minutes"
           exit 1
