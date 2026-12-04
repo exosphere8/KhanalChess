@@ -1,8 +1,8 @@
 # Session decision record
 
 Status: accepted and built (PRs #49, #50, #53 and #60). Date: 2026-11-18,
-updated 2026-11-30. The cleanup of expired rows and the cookie across two
-addresses are still open; see Not decided.
+updated 2026-12-04. The cleanup of expired rows is still open; see Not
+decided.
 
 ## Context
 
@@ -47,9 +47,9 @@ callback use them.
 
 - When expired rows are cleaned up.
 - Whether a sliding lifetime is wanted later.
-- How the cookie works once the frontend and the API run at two different
-  addresses. Two onrender.com addresses count as two different sites, so a
-  SameSite=Lax cookie set by the API is not sent on the frontend's requests.
+
+Decided since: the cookie across two addresses, in
+docs/cookie-domain-decision.md (one domain, khanalchess.com).
 
 ## Not checked
 
