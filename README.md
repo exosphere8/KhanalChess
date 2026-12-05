@@ -117,8 +117,10 @@ all five checks must pass.
   identities tables mean a new provider adds rows, not columns.
 - docs/session-decision.md: sessions kept in the database, with a cookie
   named kc_session (Secure, HttpOnly, SameSite=Lax, 7 days, no renewal).
-- docs/cookie-domain-decision.md: the frontend at khanalchess.com and the
-  API at api.khanalchess.com, so the cookie stays SameSite=Lax.
+- docs/frontend-hosting-decision.md: the frontend on a free Render static
+  site that sends /api to the API, so the cookie stays first-party.
+- docs/cookie-domain-decision.md: superseded. It planned our own domain,
+  khanalchess.com, for the frontend and the API.
 - docs/typescript-decision.md: finish the backend first, then switch the
   frontend to TypeScript in one pull request.
 
