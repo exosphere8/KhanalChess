@@ -49,6 +49,18 @@ deployment.
 
 ## The pipeline
 
+```mermaid
+flowchart LR
+    pr["Pull request"] --> checks["Five checks:<br/>test, lint, docker,<br/>frontend, gitleaks"]
+    checks --> merge["Squash merge<br/>to main"]
+    merge --> publish["Publish images<br/>to GHCR"]
+    publish --> deploy["Render<br/>deploy hook"]
+    deploy --> smoke["Smoke test:<br/>/version, /health,<br/>/health/db"]
+    smoke --> live(["Live API<br/>on Render"])
+    rollback["Manual rollback<br/>(Banana)"] --> deploy
+    monitor["UptimeRobot"] -.->|"checks /health/db<br/>every 5 minutes"| live
+```
+
 Every pull request runs five checks in GitHub Actions:
 
 - test: pytest against a real PostgreSQL service, including the migrations
@@ -71,6 +83,9 @@ commit's image, and runs the same /version, /health and /health/db checks.
 It shares the render-deploy concurrency group with the deploy job, so the
 two never run at the same time. Any image from #73 onward can be the
 target, because older images do not report their commit.
+
+Outside the pipeline, UptimeRobot checks /health/db on the live address
+every five minutes and emails me when it fails.
 
 The main branch is protected: a pull request is required, only squash merges
 are allowed, force pushes are blocked, the branch must be up to date, and
@@ -159,13 +174,11 @@ npm run build for the other checks.
 
 ## Roadmap
 
-1. Uptime monitoring that alerts me when the live API goes down.
-2. A pipeline diagram in this README.
-3. Deploy the frontend.
-4. The game screen, starting with play against the computer.
-5. Switch the frontend to TypeScript, in one pull request.
-6. Move the infrastructure to AWS with Terraform.
-7. A leaderboard, once there are enough players.
+1. Deploy the frontend.
+2. Move the infrastructure to AWS with Terraform.
+3. The game screen, starting with play against the computer.
+4. Switch the frontend to TypeScript, in one pull request.
+5. A leaderboard, once there are enough players.
 
 ## License
 
