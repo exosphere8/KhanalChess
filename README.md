@@ -61,8 +61,16 @@ Two more jobs run only after a merge to main:
 
 - publish: pushes both images to GHCR, tagged with the commit hash, and
   moves latest.
-- deploy: asks Render to run the API image of that exact commit, then
-  smoke tests /health and /health/db on the live address.
+- deploy: asks Render to run the API image of that exact commit, waits
+  until /version reports that commit, then smoke tests /health and
+  /health/db on the live address.
+
+A separate rollback workflow (Banana in the Actions tab) runs only when I
+start it by hand. It takes a full commit hash, asks Render to run that
+commit's image, and runs the same /version, /health and /health/db checks.
+It shares the render-deploy concurrency group with the deploy job, so the
+two never run at the same time. Any image from #73 onward can be the
+target, because older images do not report their commit.
 
 The main branch is protected: a pull request is required, only squash merges
 are allowed, force pushes are blocked, the branch must be up to date, and
@@ -151,9 +159,8 @@ npm run build for the other checks.
 
 ## Roadmap
 
-1. Make the deploy smoke test wait until /version reports the new commit.
-2. Decide how the sign-in cookie works when the frontend and the API live
-   at two different addresses.
+1. Uptime monitoring that alerts me when the live API goes down.
+2. A pipeline diagram in this README.
 3. Deploy the frontend.
 4. The game screen, starting with play against the computer.
 5. Switch the frontend to TypeScript, in one pull request.
