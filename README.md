@@ -7,9 +7,10 @@ to end.
 Started on November 11, 2026, as a personal challenge: take an idea from my
 head to a deployed product, one small reviewed change at a time.
 
+Live app: https://khanalchess.onrender.com, with the API behind it at /api.
 Live API: https://khanalchess-api.onrender.com (try /health or /version).
-It runs on a free instance, so the first request after a quiet spell can
-take about a minute.
+The API runs on a free instance, so the first request after a quiet spell
+can take about a minute.
 
 ## What works today
 
@@ -33,10 +34,10 @@ take about a minute.
 - Frontend: a React opening menu with an original SVG bishop and a
   Continue with Google button. PLAY and About Us are placeholders for now.
 - Delivery: every merge to main publishes the images and deploys the API
-  to Render (see The pipeline).
+  to Render (see The pipeline). The frontend is a Render static site that
+  rebuilds once all checks on main have passed.
 
-Not built yet: the game screen, play against the computer, the frontend
-deployment.
+Not built yet: the game screen and play against the computer.
 
 ## Stack
 
@@ -176,11 +177,10 @@ npm run build for the other checks.
 
 ## Roadmap
 
-1. Deploy the frontend.
-2. Move the infrastructure to AWS with Terraform.
-3. The game screen, starting with play against the computer.
-4. Switch the frontend to TypeScript, in one pull request.
-5. A leaderboard, once there are enough players.
+1. Move the infrastructure to AWS with Terraform.
+2. The game screen, starting with play against the computer.
+3. Switch the frontend to TypeScript, in one pull request.
+4. A leaderboard, once there are enough players.
 
 ## License
 

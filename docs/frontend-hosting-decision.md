@@ -1,6 +1,6 @@
 # Frontend hosting decision record
 
-Status: accepted, not built. Date: 2026-12-05.
+Status: accepted, built. Date: 2026-12-05.
 Supersedes docs/cookie-domain-decision.md.
 
 ## Context
@@ -62,3 +62,10 @@ to one address, so the cookie is first-party.
 
 A domain of our own stays possible. It would change the addresses, not
 this design.
+
+## Result
+
+Built on 2026-12-05. The frontend is live at https://khanalchess.onrender.com.
+A full Google sign-in through it was tested by hand: /api/me answered with
+the signed-in user, so the rewrite passes cookies in both directions. The
+static site deploys only after all checks on main have passed.
