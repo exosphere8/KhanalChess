@@ -2,7 +2,12 @@
 // artwork, renders the same on every device, and takes its colours from CSS:
 //   fill        -> currentColor (the .logo colour, amber in style.css)
 //   cross hole  -> .logo-cut    (set to the page background in style.css)
-export default function Logo({ className = "logo", title }) {
+type LogoProps = {
+  className?: string;
+  title?: string;
+};
+
+export default function Logo({ className = "logo", title }: LogoProps) {
   return (
     <svg
       className={className}

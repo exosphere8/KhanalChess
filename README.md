@@ -43,7 +43,7 @@ Not built yet: the game screen and play against the computer.
 
 - Backend: Python 3.13, FastAPI, python-chess, PostgreSQL 17 (psycopg 3, no
   ORM), httpx2 for the call to Google
-- Frontend: React, Vite, Vitest, ESLint
+- Frontend: React, TypeScript, Vite, Vitest, ESLint
 - DevOps: Docker, Docker Compose, GitHub Actions, GHCR, Render, Dependabot,
   gitleaks
 - Planned: Terraform and Kubernetes, and a move to AWS.
@@ -67,7 +67,7 @@ Every pull request runs five checks in GitHub Actions:
 - test: pytest against a real PostgreSQL service, including the migrations
 - lint: ruff on the whole repository
 - docker: builds the API image, starts it and smoke tests /health
-- frontend: install, dependency audit, lint, tests and build
+- frontend: install, dependency audit, lint, type check, tests and build
 - gitleaks: scans for committed secrets
 
 Two more jobs run only after a merge to main:
