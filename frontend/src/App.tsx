@@ -1,4 +1,4 @@
-import Logo from "./Logo.jsx";
+import Logo from "./Logo";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 

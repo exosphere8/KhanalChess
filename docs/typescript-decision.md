@@ -58,3 +58,8 @@ documentation before the switch.
 ## Out of scope
 
 Changing the backend language, and any other frontend framework.
+
+## Result
+
+Switched on 2026-12-05 in one PR: every frontend file is TypeScript with
+strict mode on, and CI runs tsc --noEmit in the frontend job.
