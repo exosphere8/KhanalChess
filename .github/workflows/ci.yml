@@ -153,6 +153,9 @@ jobs:
     needs: [publish]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
+    concurrency:
+      group: render-deploy
+      cancel-in-progress: false
     permissions: {}
     steps:
       - name: Ask Render to deploy this commit's image
