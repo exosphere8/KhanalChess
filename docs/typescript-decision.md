@@ -1,7 +1,7 @@
 # TypeScript decision record
 
 Status: decided. Date: 2026-11-18. Updated: 2026-11-22, after the owner's
-decision of 2026-11-19 to switch.
+decision of 2026-11-19 to switch. Updated: 2026-12-05, to switch now.
 
 ## Context
 
@@ -25,16 +25,19 @@ Switch to TypeScript
 
 ## Decision
 
-1. Switch to TypeScript after the backend is finished. The backend comes
-   first, because the frontend screens depend on it.
+1. Switch to TypeScript now, before the game screen. Until 2026-12-05 the
+   plan was to switch after the backend was finished.
 2. Change every frontend JavaScript file to TypeScript in one PR on its own
    branch.
 3. That PR updates this record if anything changes.
 
 ## Reasons
 
-- The backend sign-in work is the current priority.
+- The backend sign-in work came first, and it is done.
 - The cost of switching grows with every JavaScript screen added.
+- Sign-in, sessions and the live frontend are done (2026-12-05). The game
+  screen comes next and will be the largest part of the frontend, so this
+  is the cheapest moment to switch.
 
 ## Trade-offs
 
@@ -43,8 +46,8 @@ Switch to TypeScript
 
 ## Not decided
 
-What counts as a finished backend: the sign-in endpoints and log out, or
-also the game engine.
+Nothing. Switching now removes the question of what counts as a finished
+backend.
 
 ## Not checked
 
