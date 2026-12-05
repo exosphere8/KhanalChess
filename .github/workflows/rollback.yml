@@ -1,0 +1,50 @@
+name: Banana
+
+on: # `on:` defines when the rollback should run.
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'The full SHA of the commit to roll back to'
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  rollback:
+    runs-on: ubuntu-26.04
+    concurrency:
+      group: render-deploy
+      cancel-in-progress: false
+    env:
+      SHA: ${{ inputs.sha }}
+    steps:
+      - name: Check the sha is a full commit hash
+        run: |
+          if ! echo "$SHA" | grep -qE '^[0-9a-f]{40}$'; then
+            echo "Give the full 40-character commit sha"
+            exit 1
+          fi
+      - name: Ask Render to deploy that commit's image
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          IMAGE="ghcr.io/exosphere8/khanalchess:$SHA"
+          curl -fsS -o /dev/null -G "$HOOK" --data-urlencode "imgURL=$IMAGE"
+          echo "Rollback requested for $IMAGE"
+      - name: Smoke test the live service
+        run: |
+          URL=https://khanalchess-api.onrender.com
+          sleep 60
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 30 "$URL/version" | grep -qF "\"commit\":\"$SHA\"" &&
+               curl -fsS --max-time 30 "$URL/health" &&
+               curl -fsS --max-time 30 "$URL/health/db"; then
+              echo
+              echo "The live service runs $SHA"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "The live service did not run $SHA within about 6 minutes"
+          exit 1
