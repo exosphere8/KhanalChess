@@ -1,6 +1,7 @@
 # Cookie domain decision record
 
-Status: accepted, not built. Date: 2026-12-04.
+Status: superseded by docs/frontend-hosting-decision.md on 2026-12-05.
+Was: accepted, not built. Date: 2026-12-04.
 
 ## Context
 
