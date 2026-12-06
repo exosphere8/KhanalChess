@@ -8,3 +8,10 @@ PersonalNotes/
 .env.*
 !.env.example
 dist/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
