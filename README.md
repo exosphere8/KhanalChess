@@ -46,7 +46,7 @@ Not built yet: the game screen and play against the computer.
 - Frontend: React, TypeScript, Vite, Vitest, ESLint
 - DevOps: Docker, Docker Compose, GitHub Actions, GHCR, Render, Dependabot,
   gitleaks
-- Planned: Terraform and Kubernetes, and a move to AWS.
+- Infrastructure: Terraform for AWS (in progress), then Kubernetes.
 
 ## The pipeline
 
@@ -124,6 +124,10 @@ all five checks must pass.
   khanalchess.com, for the frontend and the API.
 - docs/typescript-decision.md: finish the backend first, then switch the
   frontend to TypeScript in one pull request.
+- docs/aws-database-decision.md: move the database and the API to AWS in
+  Sydney. The frontend follows later.
+- docs/terraform-state-decision.md: Terraform state in a versioned S3
+  bucket, with S3 native locking.
 
 Each record states its own status at the top.
 
@@ -177,9 +181,9 @@ npm run build for the other checks.
 
 ## Roadmap
 
-1. Move the infrastructure to AWS with Terraform.
+1. Move the infrastructure to AWS with Terraform (in progress).
 2. The game screen, starting with play against the computer.
-3. Switch the frontend to TypeScript, in one pull request.
+3. Switch the frontend to TypeScript, in one pull request (done).
 4. A leaderboard, once there are enough players.
 
 ## License
