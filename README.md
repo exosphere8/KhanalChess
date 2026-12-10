@@ -8,9 +8,8 @@ Started on November 11, 2026, as a personal challenge: take an idea from my
 head to a deployed product, one small reviewed change at a time.
 
 Live app: https://khanalchess.onrender.com, with the API behind it at /api.
-Live API: https://khanalchess-api.onrender.com (try /health or /version).
-The API runs on a free instance, so the first request after a quiet spell
-can take about a minute.
+Live API: https://api.khanalchess.com (try /health or /version), on AWS
+in Sydney.
 
 ## What works today
 
@@ -34,8 +33,8 @@ can take about a minute.
 - Frontend: a React opening menu with an original SVG bishop and a
   Continue with Google button. PLAY and About Us are placeholders for now.
 - Delivery: every merge to main publishes the images and deploys the API
-  to Render (see The pipeline). The frontend is a Render static site that
-  rebuilds once all checks on main have passed.
+  to AWS (see The pipeline). The frontend is a Render static site that
+  rebuilds once all checks on main have passed, and sends /api to AWS.
 
 Not built yet: the game screen and play against the computer.
 
@@ -44,10 +43,11 @@ Not built yet: the game screen and play against the computer.
 - Backend: Python 3.13, FastAPI, python-chess, PostgreSQL 17 (psycopg 3, no
   ORM), httpx2 for the call to Google
 - Frontend: React, TypeScript, Vite, Vitest, ESLint
-- DevOps: Docker, Docker Compose, GitHub Actions, GHCR, Render, Dependabot,
-  gitleaks
+- DevOps: Docker, Docker Compose, GitHub Actions, GHCR, Dependabot,
+  gitleaks, Caddy; Render for the frontend
 - Infrastructure: Terraform on AWS (VPC, RDS, EC2, IAM, SSM Parameter
-  Store), with its state in S3; Kubernetes later.
+  Store and Run Command, GitHub OIDC), with its state in S3; Kubernetes
+  later.
 
 ## The pipeline
 
@@ -56,9 +56,9 @@ flowchart LR
     pr["Pull request"] --> checks["Six checks:<br/>test, lint, docker,<br/>docker-arm64,<br/>frontend, gitleaks"]
     checks --> merge["Squash merge<br/>to main"]
     merge --> publish["Publish images<br/>to GHCR<br/>(amd64 + arm64)"]
-    publish --> deploy["Render<br/>deploy hook"]
+    publish --> deploy["Deploy through SSM<br/>(GitHub OIDC,<br/>no stored keys)"]
     deploy --> smoke["Smoke test:<br/>/version, /health,<br/>/health/db"]
-    smoke --> live(["Live API<br/>on Render"])
+    smoke --> live(["Live API<br/>on AWS"])
     rollback["Manual rollback<br/>(Banana)"] --> deploy
     monitor["UptimeRobot"] -.->|"checks /health/db<br/>every 5 minutes"| live
 ```
@@ -77,14 +77,20 @@ Two more jobs run only after a merge to main:
 - publish: builds the API image natively on x86 and on ARM, joins both
   under one tag (the commit hash) and moves latest. The frontend image is
   pushed alongside.
-- deploy: asks Render to run the API image of that exact commit, waits
-  until /version reports that commit, then smoke tests /health and
-  /health/db on the live address.
+- deploy: signs in to AWS through GitHub OIDC (a one-hour role, no stored
+  keys), runs the khanalchess-deploy SSM document with that exact commit
+  on the API server, waits until /version reports that commit, then smoke
+  tests /health and /health/db on the live address.
+
+The deploy role trusts only this repository's main branch, and may run
+only that one document, only on the API server. The document accepts
+nothing but a 40-character commit hash: it pulls that image, then
+restarts the API.
 
 A separate rollback workflow (Banana in the Actions tab) runs only when I
-start it by hand. It takes a full commit hash, asks Render to run that
-commit's image, and runs the same /version, /health and /health/db checks.
-It shares the render-deploy concurrency group with the deploy job, so the
+start it by hand. It takes a full commit hash, deploys that commit's image
+the same way, and runs the same /version, /health and /health/db checks.
+It shares the api-deploy concurrency group with the deploy job, so the
 two never run at the same time. Any image from #73 onward can be the
 target, because older images do not report their commit.
 
@@ -95,11 +101,11 @@ The main branch is protected: a pull request is required, only squash merges
 are allowed, force pushes are blocked, the branch must be up to date, and
 all six checks must pass.
 
-## Moving to AWS (in progress)
+## On AWS
 
-The free Render database expires at the end of December, so the API and
-its database are moving to AWS in Sydney, built with Terraform (infra/).
-Built so far:
+The free Render database was due to expire at the end of December, so
+the API and its database moved to AWS in Sydney on 10 December 2026,
+built with Terraform (infra/):
 
 - Network: a VPC with one public and two private subnets, and no NAT
   gateway. The database's security group lets in port 5432 only from the
@@ -115,12 +121,20 @@ Built so far:
 - The API runs as a systemd service. On every start it reads those
   parameters into memory and runs the container on 127.0.0.1:8000, with
   SSL to the database. systemd restarts it after a crash or a reboot.
+- HTTPS: Caddy runs beside the API as a second systemd service, gets a
+  Let's Encrypt certificate for api.khanalchess.com and passes requests
+  to 127.0.0.1:8000.
+- Data: the database started fresh. The Render one held only two
+  sign-in accounts, so nothing was copied.
+- Cutover: one rewrite rule on the Render static site sends /api to
+  https://api.khanalchess.com. Putting the old address back undoes it.
+- Delivery: CI deploys through SSM Run Command with GitHub OIDC (see The
+  pipeline).
 - Terraform state lives in a versioned, private S3 bucket with native
   locking.
 
-Still to come: HTTPS on api.khanalchess.com, moving the data from Render,
-and pointing the frontend and the pipeline at AWS. Render serves the app
-until then.
+The Render API service and database are shut down. The frontend moves to
+S3 and CloudFront later.
 
 Cost, read from the AWS Price List API: about $34 a month (server $13.31,
 database $21.01), paid from credits.
@@ -166,6 +180,10 @@ database $21.01), paid from credits.
 - docs/api-runtime-decision.md: secrets in SSM Parameter Store, and a
   systemd service that reads them into memory before starting the
   container.
+- docs/api-https-decision.md: HTTPS on api.khanalchess.com with Caddy
+  and a free Let's Encrypt certificate.
+- docs/ci-aws-deploy-decision.md: CI deploys through GitHub OIDC and our
+  own SSM document, with no stored keys.
 
 Each record states its own status at the top.
 
@@ -219,8 +237,8 @@ npm run build for the other checks.
 
 ## Roadmap
 
-1. Move the API and the database to AWS with Terraform (in progress: the
-   network, the database and the API server are built).
+1. Move the API and the database to AWS with Terraform (done, December
+   2026). Next: the frontend on S3 and CloudFront.
 2. The game screen, starting with play against the computer.
 3. Switch the frontend to TypeScript, in one pull request (done).
 4. A leaderboard, once there are enough players.
