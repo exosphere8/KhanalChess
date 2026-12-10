@@ -1,0 +1,94 @@
+# CI deploys to the API server through SSM: docs/ci-aws-deploy-decision.md.
+
+# Door 1: GitHub's token service, trusted by this AWS account.
+resource "aws_iam_openid_connect_provider" "github" {
+  url            = "https://token.actions.githubusercontent.com"
+  client_id_list = ["sts.amazonaws.com"]
+}
+
+# Door 2: only runs of this repository, on main, may wear the role.
+data "aws_iam_policy_document" "github_assume" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.github.arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = ["repo:exosphere8/KhanalChess:ref:refs/heads/main"]
+    }
+  }
+}
+
+resource "aws_iam_role" "github_deploy" {
+  name                 = "khanalchess-github-deploy"
+  assume_role_policy   = data.aws_iam_policy_document.github_assume.json
+  max_session_duration = 3600
+}
+
+# The one sentence CI may say: pull this commit's image, then restart.
+resource "aws_ssm_document" "deploy" {
+  name            = "khanalchess-deploy"
+  document_type   = "Command"
+  document_format = "YAML"
+  content         = <<-DOC
+    schemaVersion: "2.2"
+    description: Deploy the KhanalChess API image of one commit.
+    parameters:
+      Commit:
+        type: String
+        description: The full 40-character commit hash.
+        allowedPattern: "^[0-9a-f]{40}$"
+    mainSteps:
+      - action: aws:runShellScript
+        name: deploy
+        inputs:
+          runCommand:
+            - set -eu
+            - docker pull "ghcr.io/exosphere8/khanalchess:{{ Commit }}"
+            - echo "ghcr.io/exosphere8/khanalchess:{{ Commit }}" > /etc/khanalchess/image
+            - systemctl restart khanalchess-api
+            - echo "Deployed {{ Commit }}"
+  DOC
+}
+
+# Door 3: what the role may do, and nothing more.
+data "aws_iam_policy_document" "github_deploy" {
+  statement {
+    sid       = "OnlyTheDeployDocument"
+    actions   = ["ssm:SendCommand"]
+    resources = [aws_ssm_document.deploy.arn]
+  }
+  statement {
+    sid       = "OnlyOnTheApiServer"
+    actions   = ["ssm:SendCommand"]
+    resources = ["arn:aws:ec2:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:instance/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "ssm:resourceTag/Name"
+      values   = ["khanalchess-api"]
+    }
+  }
+  statement {
+    sid       = "ReadTheResult"
+    actions   = ["ssm:GetCommandInvocation", "ssm:ListCommandInvocations"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "github_deploy" {
+  name   = "deploy-api"
+  role   = aws_iam_role.github_deploy.id
+  policy = data.aws_iam_policy_document.github_deploy.json
+}
+
+output "github_deploy_role_arn" {
+  value = aws_iam_role.github_deploy.arn
+}
