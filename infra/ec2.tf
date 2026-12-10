@@ -31,6 +31,11 @@ resource "aws_instance" "api" {
     http_tokens = "required"
   }
 
+  # Slow down when CPU credits run out, instead of paying for extra.
+  credit_specification {
+    cpu_credits = "standard"
+  }
+
   # Runs once, on first boot: Docker, the start script and the API service.
   # A change here replaces the server; the Elastic IP moves with it.
   user_data = templatefile("${path.module}/api-server.sh.tftpl", {
