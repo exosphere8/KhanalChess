@@ -50,5 +50,30 @@ RestartSec=5
 WantedBy=multi-user.target
 UNIT
 
+mkdir -p /var/lib/caddy
+cat > /etc/khanalchess/Caddyfile <<'CADDY'
+${api_domain} {
+    reverse_proxy 127.0.0.1:8000
+}
+CADDY
+
+cat > /etc/systemd/system/khanalchess-caddy.service <<'UNIT'
+[Unit]
+Description=KhanalChess HTTPS proxy (Caddy)
+Requires=docker.service
+After=docker.service network-online.target khanalchess-api.service
+Wants=network-online.target
+
+[Service]
+ExecStartPre=-/usr/bin/docker rm -f khanalchess-caddy
+ExecStart=/usr/bin/docker run --rm --name khanalchess-caddy --network host -v /etc/khanalchess/Caddyfile:/etc/caddy/Caddyfile:ro -v /var/lib/caddy:/data ${caddy_image}
+ExecStop=/usr/bin/docker stop khanalchess-caddy
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
 systemctl daemon-reload
-systemctl enable --now khanalchess-api
+systemctl enable --now khanalchess-api khanalchess-caddy
