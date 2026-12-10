@@ -22,7 +22,7 @@ data "aws_iam_policy_document" "github_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:exosphere8/KhanalChess:ref:refs/heads/main"]
+      values   = ["repo:exosphere8@101312106/KhanalChess@1454191298:ref:refs/heads/main"]
     }
   }
 }
