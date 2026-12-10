@@ -22,11 +22,21 @@ resource "aws_iam_role_policy_attachment" "api_ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
-# Door 2: read the database password, and only that one parameter.
+# Door 2: read the API's three parameters, and only those.
+data "aws_caller_identity" "current" {}
+
+locals {
+  ssm_parameter_arn = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter"
+}
+
 data "aws_iam_policy_document" "api_read_db_password" {
   statement {
-    actions   = ["ssm:GetParameter"]
-    resources = [aws_ssm_parameter.db_password.arn]
+    actions = ["ssm:GetParameter"]
+    resources = [
+      aws_ssm_parameter.db_password.arn,
+      "${local.ssm_parameter_arn}/khanalchess/google/client_secret",
+      "${local.ssm_parameter_arn}/khanalchess/google/client_id",
+    ]
   }
 }
 

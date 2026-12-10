@@ -5,6 +5,14 @@ data "aws_ssm_parameter" "al2023_arm64" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
 }
 
+data "aws_region" "current" {}
+
+locals {
+  # The image the server starts with. Later deploys change the tag on the
+  # server, not here.
+  api_image = "ghcr.io/exosphere8/khanalchess:ead1067eb955f9b09c90a1712aedfac2304b317c"
+}
+
 resource "aws_instance" "api" {
   ami                    = data.aws_ssm_parameter.al2023_arm64.insecure_value
   instance_type          = "t4g.micro"
@@ -23,12 +31,16 @@ resource "aws_instance" "api" {
     http_tokens = "required"
   }
 
-  # Runs once, on first boot: install Docker and start it.
-  user_data = <<-EOF
-    #!/bin/bash
-    dnf install -y docker
-    systemctl enable --now docker
-  EOF
+  # Runs once, on first boot: Docker, the start script and the API service.
+  # A change here replaces the server; the Elastic IP moves with it.
+  user_data = templatefile("${path.module}/api-server.sh.tftpl", {
+    image        = local.api_image
+    region       = data.aws_region.current.region
+    db_host      = aws_db_instance.main.address
+    redirect_uri = "https://khanalchess.onrender.com/api/auth/google/callback"
+    frontend_url = "https://khanalchess.onrender.com"
+  })
+  user_data_replace_on_change = true
 
   # A newer image must not replace the running server by itself.
   lifecycle {
