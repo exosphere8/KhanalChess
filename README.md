@@ -46,15 +46,16 @@ Not built yet: the game screen and play against the computer.
 - Frontend: React, TypeScript, Vite, Vitest, ESLint
 - DevOps: Docker, Docker Compose, GitHub Actions, GHCR, Render, Dependabot,
   gitleaks
-- Infrastructure: Terraform for AWS (in progress), then Kubernetes.
+- Infrastructure: Terraform on AWS (VPC, RDS, EC2, IAM, SSM Parameter
+  Store), with its state in S3; Kubernetes later.
 
 ## The pipeline
 
 ```mermaid
 flowchart LR
-    pr["Pull request"] --> checks["Five checks:<br/>test, lint, docker,<br/>frontend, gitleaks"]
+    pr["Pull request"] --> checks["Six checks:<br/>test, lint, docker,<br/>docker-arm64,<br/>frontend, gitleaks"]
     checks --> merge["Squash merge<br/>to main"]
-    merge --> publish["Publish images<br/>to GHCR"]
+    merge --> publish["Publish images<br/>to GHCR<br/>(amd64 + arm64)"]
     publish --> deploy["Render<br/>deploy hook"]
     deploy --> smoke["Smoke test:<br/>/version, /health,<br/>/health/db"]
     smoke --> live(["Live API<br/>on Render"])
@@ -62,18 +63,20 @@ flowchart LR
     monitor["UptimeRobot"] -.->|"checks /health/db<br/>every 5 minutes"| live
 ```
 
-Every pull request runs five checks in GitHub Actions:
+Every pull request runs six checks in GitHub Actions:
 
 - test: pytest against a real PostgreSQL service, including the migrations
 - lint: ruff on the whole repository
 - docker: builds the API image, starts it and smoke tests /health
+- docker-arm64: the same build and smoke test on a native ARM runner
 - frontend: install, dependency audit, lint, type check, tests and build
 - gitleaks: scans for committed secrets
 
 Two more jobs run only after a merge to main:
 
-- publish: pushes both images to GHCR, tagged with the commit hash, and
-  moves latest.
+- publish: builds the API image natively on x86 and on ARM, joins both
+  under one tag (the commit hash) and moves latest. The frontend image is
+  pushed alongside.
 - deploy: asks Render to run the API image of that exact commit, waits
   until /version reports that commit, then smoke tests /health and
   /health/db on the live address.
@@ -90,7 +93,37 @@ every five minutes and emails me when it fails.
 
 The main branch is protected: a pull request is required, only squash merges
 are allowed, force pushes are blocked, the branch must be up to date, and
-all five checks must pass.
+all six checks must pass.
+
+## Moving to AWS (in progress)
+
+The free Render database expires at the end of December, so the API and
+its database are moving to AWS in Sydney, built with Terraform (infra/).
+Built so far:
+
+- Network: a VPC with one public and two private subnets, and no NAT
+  gateway. The database's security group lets in port 5432 only from the
+  API's security group.
+- Database: RDS PostgreSQL 17 (db.t4g.micro, 20 GB gp3, encrypted, not
+  public). Terraform makes the master password as an ephemeral value and
+  sends it write-only to RDS and to an SSM SecureString, so it never
+  enters the Terraform state.
+- API server: one EC2 t4g.micro (ARM) with an Elastic IP, IMDSv2, no SSH
+  key and no port 22. Shell access goes through SSM Session Manager.
+- Its IAM role can read exactly three SSM parameters: the database
+  password and the Google client ID and secret.
+- The API runs as a systemd service. On every start it reads those
+  parameters into memory and runs the container on 127.0.0.1:8000, with
+  SSL to the database. systemd restarts it after a crash or a reboot.
+- Terraform state lives in a versioned, private S3 bucket with native
+  locking.
+
+Still to come: HTTPS on api.khanalchess.com, moving the data from Render,
+and pointing the frontend and the pipeline at AWS. Render serves the app
+until then.
+
+Cost, read from the AWS Price List API: about $34 a month (server $13.31,
+database $21.01), paid from credits.
 
 ## How I work
 
@@ -122,12 +155,17 @@ all five checks must pass.
   site that sends /api to the API, so the cookie stays first-party.
 - docs/cookie-domain-decision.md: superseded. It planned our own domain,
   khanalchess.com, for the frontend and the API.
-- docs/typescript-decision.md: finish the backend first, then switch the
-  frontend to TypeScript in one pull request.
+- docs/typescript-decision.md: switch the frontend to TypeScript in one
+  pull request (built).
 - docs/aws-database-decision.md: move the database and the API to AWS in
   Sydney. The frontend follows later.
 - docs/terraform-state-decision.md: Terraform state in a versioned S3
   bucket, with S3 native locking.
+- docs/aws-api-hosting-decision.md: one EC2 t4g.micro (ARM) instead of a
+  load balancer setup, priced from the AWS Price List API.
+- docs/api-runtime-decision.md: secrets in SSM Parameter Store, and a
+  systemd service that reads them into memory before starting the
+  container.
 
 Each record states its own status at the top.
 
@@ -181,7 +219,8 @@ npm run build for the other checks.
 
 ## Roadmap
 
-1. Move the infrastructure to AWS with Terraform (in progress).
+1. Move the API and the database to AWS with Terraform (in progress: the
+   network, the database and the API server are built).
 2. The game screen, starting with play against the computer.
 3. Switch the frontend to TypeScript, in one pull request (done).
 4. A leaderboard, once there are enough players.
