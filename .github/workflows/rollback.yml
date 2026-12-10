@@ -14,8 +14,10 @@ jobs:
   rollback:
     runs-on: ubuntu-26.04
     concurrency:
-      group: render-deploy
+      group: api-deploy
       cancel-in-progress: false
+    permissions:
+      id-token: write
     env:
       SHA: ${{ inputs.sha }}
     steps:
@@ -25,17 +27,35 @@ jobs:
             echo "Give the full 40-character commit sha"
             exit 1
           fi
-      - name: Ask Render to deploy that commit's image
-        env:
-          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      - name: Get a short-lived AWS pass (GitHub OIDC)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-southeast-2
+      - name: Deploy that commit's image to the API server
         run: |
-          IMAGE="ghcr.io/exosphere8/khanalchess:$SHA"
-          curl -fsS -o /dev/null -G "$HOOK" --data-urlencode "imgURL=$IMAGE"
-          echo "Rollback requested for $IMAGE"
+          CMD=$(aws ssm send-command --document-name khanalchess-deploy \
+            --targets "Key=tag:Name,Values=khanalchess-api" \
+            --parameters "Commit=$SHA" \
+            --query Command.CommandId --output text)
+          for i in $(seq 1 60); do
+            STATUS=$(aws ssm list-command-invocations --command-id "$CMD" \
+              --query 'CommandInvocations[0].Status' --output text)
+            case "$STATUS" in
+              Success) echo "Rolled back to $SHA"; exit 0 ;;
+              Pending|InProgress|Delayed|None) sleep 5 ;;
+              *) echo "The rollback ended with status $STATUS"
+                 aws ssm list-command-invocations --command-id "$CMD" --details \
+                   --query 'CommandInvocations[0].CommandPlugins[0].Output' --output text
+                 exit 1 ;;
+            esac
+          done
+          echo "The rollback did not finish within 5 minutes"
+          exit 1
       - name: Smoke test the live service
         run: |
-          URL=https://khanalchess-api.onrender.com
-          sleep 60
+          URL=https://api.khanalchess.com
+          sleep 10
           for i in $(seq 1 30); do
             if curl -fsS --max-time 30 "$URL/version" | grep -qF "\"commit\":\"$SHA\"" &&
                curl -fsS --max-time 30 "$URL/health" &&
@@ -46,5 +66,5 @@ jobs:
             fi
             sleep 10
           done
-          echo "The live service did not run $SHA within about 6 minutes"
+          echo "The live service did not run $SHA within about 5 minutes"
           exit 1
