@@ -44,6 +44,8 @@ resource "aws_instance" "api" {
     db_host      = aws_db_instance.main.address
     redirect_uri = "https://khanalchess.onrender.com/api/auth/google/callback"
     frontend_url = "https://khanalchess.onrender.com"
+    api_domain   = "api.khanalchess.com"
+    caddy_image  = "caddy:2.11.9"
   })
   user_data_replace_on_change = true
 
