@@ -38,8 +38,12 @@ What CI may run on the server:
 - (a) with (a2).
 - Terraform creates the GitHub OIDC provider and an IAM role,
   khanalchess-github-deploy. Its trust policy accepts only tokens for
-  this repository on the main branch (repo:exosphere8/KhanalChess:ref:
-  refs/heads/main) with the audience sts.amazonaws.com.
+  this repository on the main branch, with the audience
+  sts.amazonaws.com. The repository uses GitHub's immutable subject, so
+  the sub names the owner and repository by name and numeric id:
+  repo:exosphere8@101312106/KhanalChess@1454191298:ref:refs/heads/main.
+  A deleted and re-created repository with the same name gets a new id
+  and is refused.
 - The role may call ssm:SendCommand only with the khanalchess-deploy
   document, only on instances tagged Name=khanalchess-api, and read the
   command's result. Nothing else.
