@@ -50,7 +50,8 @@ Status: accepted. Date: 2026-12-06.
 2. A record for where the API runs: docs/aws-api-hosting-decision.md.
 3. Create RDS with Terraform, keeping the password out of state.
 4. Run the API on AWS, connected to RDS.
-5. Move the data with pg_dump and pg_restore.
+5. Move the data with pg_dump and pg_restore (dropped, see the update
+   below).
 6. Point the Render /api/* rewrite at AWS and check /health/db.
 7. Update the CI deploy, Banana and UptimeRobot for AWS.
 
@@ -59,6 +60,21 @@ Status: accepted. Date: 2026-12-06.
 - Move the frontend to S3 and CloudFront.
 - Shut down the Render services.
 - Add Terraform checks to CI.
+
+## Update, 2026-12-10: start fresh
+
+- The Render database holds only two sign-in accounts and their
+  sessions. No games or other data exist yet.
+- Decision: do not copy the data. RDS starts empty; the migration runner
+  creates the tables, and players sign in with Google again. Sign-in
+  creates their user again.
+- Reasons: the dump and restore was the riskiest step of the move, and
+  it would have needed a path from Render into the private network for
+  data nobody needs.
+- Trade-off: the two accounts and their sessions are lost, and user ids
+  start again from 1.
+- The fallback (a paid Render database by 20 Dec) is no longer needed
+  once the frontend's /api/* rewrite points at AWS.
 
 ## Result
 
