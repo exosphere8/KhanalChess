@@ -1,0 +1,54 @@
+#!/bin/bash
+# First boot of the API server: Docker, the start script and the service.
+set -euo pipefail
+
+dnf install -y docker
+systemctl enable --now docker
+
+mkdir -p /etc/khanalchess
+echo "${image}" > /etc/khanalchess/image
+
+cat > /usr/local/bin/khanalchess-api-start <<'SCRIPT'
+#!/bin/bash
+# Read the secrets from SSM into memory, then run the API container.
+set -euo pipefail
+param() {
+  aws ssm get-parameter --region ${region} --with-decryption \
+    --name "$1" --query Parameter.Value --output text
+}
+POSTGRES_PASSWORD=$(param /khanalchess/db/password)
+GOOGLE_CLIENT_SECRET=$(param /khanalchess/google/client_secret)
+GOOGLE_CLIENT_ID=$(param /khanalchess/google/client_id)
+export POSTGRES_PASSWORD GOOGLE_CLIENT_SECRET GOOGLE_CLIENT_ID
+IMAGE=$(cat /etc/khanalchess/image)
+docker rm -f khanalchess-api >/dev/null 2>&1 || true
+exec docker run --rm --name khanalchess-api \
+  -p 127.0.0.1:8000:8000 \
+  -e POSTGRES_HOST=${db_host} -e POSTGRES_DB=khanalchess \
+  -e POSTGRES_USER=khanalchess -e POSTGRES_PASSWORD -e PGSSLMODE=require \
+  -e GOOGLE_CLIENT_ID -e GOOGLE_CLIENT_SECRET \
+  -e GOOGLE_REDIRECT_URI=${redirect_uri} -e FRONTEND_URL=${frontend_url} \
+  -e RUN_MIGRATIONS=0 \
+  "$IMAGE"
+SCRIPT
+chmod 755 /usr/local/bin/khanalchess-api-start
+
+cat > /etc/systemd/system/khanalchess-api.service <<'UNIT'
+[Unit]
+Description=KhanalChess API container
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/khanalchess-api-start
+ExecStop=/usr/bin/docker stop khanalchess-api
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now khanalchess-api
