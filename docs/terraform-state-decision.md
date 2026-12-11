@@ -1,6 +1,6 @@
 # Terraform state decision record
 
-Status: accepted. Date: 2026-12-06.
+Status: built. Date: 2026-12-06. Built: 2026-12-06.
 
 ## Context
 
@@ -33,4 +33,14 @@ Status: accepted. Date: 2026-12-06.
 
 ## Result
 
-To be filled in once built.
+- The bucket khanalchess-tfstate-590679081555 was created with the AWS
+  CLI on Dec 6: versioning on, all four public access blocks on.
+- #89: the S3 backend in infra/, key khanalchess/terraform.tfstate,
+  use_lockfile = true, encrypt = true. The first plan said "No changes"
+  between acquiring and releasing the state lock.
+- Every apply since then used this state: the network (#101), RDS
+  (#102), the API server (#103, #105, #107, #109) and the CI deploy role
+  (#112, #114).
+- No secret is in the state. The database password is ephemeral and
+  write-only; a search of the state for it found 0 matches (Dec 9).
+- Not yet: Terraform in CI (fmt and validate first).

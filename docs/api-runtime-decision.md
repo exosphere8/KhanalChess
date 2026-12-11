@@ -1,6 +1,6 @@
 # API runtime decision record
 
-Status: accepted. Date: 2026-12-10.
+Status: built. Date: 2026-12-10. Built: 2026-12-10.
 
 ## Context
 
@@ -94,4 +94,24 @@ How the container starts and restarts:
 
 ## Result
 
-To be filled in once built.
+- Built in #105. Two SSM parameters were made by hand:
+  /khanalchess/google/client_secret (SecureString) and
+  /khanalchess/google/client_id (String). With the Terraform-made
+  /khanalchess/db/password, the role may read exactly these three.
+- The systemd service khanalchess-api runs
+  /usr/local/bin/khanalchess-api-start: it reads the three parameters
+  into memory and runs the container on 127.0.0.1:8000. Restart=always.
+  Logs: journalctl -u khanalchess-api.
+- Proven through SSM on Dec 10: the service active, /health and
+  /health/db (RDS over SSL) ok on 127.0.0.1:8000.
+- Our files never hold a secret. Honest limit: Docker keeps a running
+  container's settings in its own root-only folder until the container
+  stops.
+- The data was not copied (aws-database-decision.md, update of Dec 10),
+  so there was no pg_restore. Migrations ran once by hand through SSM.
+  RUN_MIGRATIONS is still 0 in the template; set it to 1 at the next
+  server replacement.
+- The image tag in user_data still names ead1067. A replaced server
+  starts on that image until the next deploy. Fix it at the same
+  replacement.
+- Deploys now go through CI and Banana (ci-aws-deploy-decision.md).

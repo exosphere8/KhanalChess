@@ -1,6 +1,6 @@
 # AWS database decision record
 
-Status: accepted. Date: 2026-12-06.
+Status: built. Date: 2026-12-06. Built: 2026-12-10.
 
 ## Context
 
@@ -78,4 +78,21 @@ Status: accepted. Date: 2026-12-06.
 
 ## Result
 
-To be filled in once built.
+- Built with Terraform: the network (#101, Dec 8) and RDS khanalchess-db
+  (#102, Dec 9). PostgreSQL 17, db.t4g.micro, single-AZ, 20 GB gp3
+  encrypted, private subnets, reachable only from the API security group.
+- The free plan refused 7 days of backups (FreeTierRestrictionError);
+  1 day is set. Raise it to 7 on the paid plan.
+- The password is ephemeral and write-only, sent to RDS and to the SSM
+  SecureString /khanalchess/db/password. A search of the state for it
+  found 0 matches (Dec 9).
+- RDS forces SSL; the API connects with PGSSLMODE=require.
+- No data was copied (update above). Migrations 001 to 003 ran once
+  through SSM on Dec 10; a second run applied nothing.
+- The cutover on Dec 10: the Render /api/* rewrite points at
+  https://api.khanalchess.com. A Google sign-in through the frontend
+  created user 1 in RDS, and /health/db answers ok.
+- The fallback (a paid Render database by 20 Dec) was not needed. The
+  Render database is unused and expires about 28 Dec 2026.
+- Cost: RDS $0.025 an hour plus $0.138 per GB-month of gp3 ($2.76 for
+  20 GB), read from the AWS Price List API.

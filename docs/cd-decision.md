@@ -1,8 +1,9 @@
 # CD decision record
 
-Status: step 1 (Render) accepted and built; step 2 (AWS) still proposed.
-Date checked: 2026-11-15. Updated: 2026-11-30. Facts come from the
-providers' own pages unless marked otherwise.
+Status: step 1 (Render) accepted and built; step 2 (AWS) accepted (#87)
+and built (2026-12-10).
+Date checked: 2026-11-15. Updated: 2026-11-30, 2026-12-11. Facts come from
+the providers' own pages unless marked otherwise.
 
 ## Context
 
@@ -84,6 +85,16 @@ Google Cloud Run and Oracle Cloud Always Free
   real users sign up.
 - Not done: the frontend is not deployed.
 - Not started: AWS (plan type, MFA and budget alert still to be done).
+
+## Update, 2026-12-11: step 2 built
+
+- The API and the database run on AWS in Sydney since 2026-12-10, built
+  with Terraform. See aws-database, aws-api-hosting, api-runtime,
+  api-https and ci-aws-deploy in docs/.
+- CI deploys to AWS through GitHub OIDC and an SSM document; Banana rolls
+  back the same way. Render's API service is suspended and no longer
+  receives deploys.
+- The frontend stays on a free Render static site for now.
 
 ## Out of scope
 
