@@ -1,6 +1,6 @@
 # API HTTPS decision record
 
-Status: accepted. Date: 2026-12-10.
+Status: built. Date: 2026-12-10. Built: 2026-12-10.
 
 ## Context
 
@@ -75,4 +75,17 @@ Status: accepted. Date: 2026-12-10.
 
 ## Result
 
-To be filled in once built.
+- The A record api.khanalchess.com -> 52.62.226.165 was made by hand in
+  Cloudflare, DNS only (grey cloud).
+- #109: Caddy 2.11.9 under systemd, from the user_data template. The
+  server was replaced (now i-04c24c9df16578420); the Elastic IP moved
+  with it. The certificate was issued on first boot.
+- Proven from my laptop on Dec 10: https://api.khanalchess.com/health,
+  /health/db and /version answer; http:// answers 308 to https://;
+  /.env answers 404.
+- Bots probed /.env, /.git and /.ssh within seconds of the certificate,
+  because every certificate is published in Certificate Transparency
+  logs.
+- The Render /api/* rewrite points at https://api.khanalchess.com since
+  the cutover on Dec 10.
+- Still later: the DNS record in Terraform.

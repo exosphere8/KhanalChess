@@ -1,6 +1,6 @@
 # TypeScript decision record
 
-Status: decided. Date: 2026-11-18. Updated: 2026-11-22, after the owner's
+Status: built (#86). Date: 2026-11-18. Updated: 2026-11-22, after the owner's
 decision of 2026-11-19 to switch. Updated: 2026-12-05, to switch now.
 
 ## Context

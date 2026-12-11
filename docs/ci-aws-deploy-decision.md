@@ -1,6 +1,6 @@
 # CI deploy to AWS decision record
 
-Status: accepted. Date: 2026-12-10.
+Status: built. Date: 2026-12-10. Built: 2026-12-10.
 
 ## Context
 
@@ -87,4 +87,21 @@ What CI may run on the server:
 
 ## Result
 
-To be filled in once built.
+- #112, infra/deploy.tf: the OIDC provider, the role
+  khanalchess-github-deploy (1-hour sessions), its policy and the
+  khanalchess-deploy document.
+- Tested by hand: "abc; reboot" was refused with InvalidParameters; a
+  real commit deployed. The repository variable AWS_DEPLOY_ROLE_ARN
+  holds the role's ARN.
+- #113: the deploy job in ci.yml and Banana assume the role
+  (configure-aws-credentials pinned to a full commit, v6.3.2), share the
+  concurrency group api-deploy and smoke-test
+  https://api.khanalchess.com.
+- The first run was refused. CloudTrail showed the immutable subject;
+  #114 fixed the trust policy, and #114's own deploy went green: AWS ran
+  02265d0.
+- Banana proven on AWS on Dec 11: back to 68c2444, then forward to
+  1b55397, about 25 seconds each, smoke test green both times.
+- Render: the deploy hook secret RENDER_DEPLOY_HOOK_URL was deleted on
+  Dec 10, so the repository stores no Actions secrets. The API service
+  chess-api is suspended; the Render database expires about 28 Dec.

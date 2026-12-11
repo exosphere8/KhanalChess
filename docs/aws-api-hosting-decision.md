@@ -1,6 +1,6 @@
 # AWS API hosting decision record
 
-Status: accepted. Date: 2026-12-07.
+Status: built. Date: 2026-12-07. Built: 2026-12-10.
 
 ## Context
 
@@ -78,4 +78,20 @@ Status: accepted. Date: 2026-12-07.
 
 ## Result
 
-To be filled in once built.
+- CI builds and smoke-tests the image on a native arm64 runner
+  (docker-arm64, #98) and publishes one image for both chips (#100).
+- #101: VPC, one public and two private subnets, the api and db security
+  groups. No NAT gateway, no load balancer.
+- #103: the IAM role, an EC2 t4g.micro (Amazon Linux 2023, arm64, IMDSv2
+  required, no key pair, no SSH) and the Elastic IP 52.62.226.165.
+- #105: the API runs on the server (see api-runtime-decision.md). #107:
+  cpu_credits = "standard". #109: HTTPS with Caddy (see
+  api-https-decision.md); the server was replaced, the Elastic IP kept.
+- Live since Dec 10 at https://api.khanalchess.com. Shell access only
+  through SSM.
+- Cost: about $13.31 a month for the server, its IPv4 and its disk;
+  about $34.32 a month with RDS. The budget alert was raised from $20 to
+  $40 a month on Dec 10. At that rate the $120 of credits run out before
+  the free plan ends on 8 May 2027.
+- Still later: the image on ECR with IPv6 only, and replacing the server
+  automatically if it fails.
