@@ -14,7 +14,7 @@ terraform {
 
   backend "s3" {
     bucket       = "khanalchess-tfstate-590679081555"
-    key          = "khanalchess/terraform.tfstate"
+    key = "khanalchess/terraform.tfstate"
     region       = "ap-southeast-2"
     use_lockfile = true
     encrypt      = true
