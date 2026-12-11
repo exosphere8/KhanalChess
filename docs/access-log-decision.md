@@ -1,6 +1,6 @@
 # Access log decision record
 
-Status: accepted. Date: 2026-12-11.
+Status: built. Date: 2026-12-11. Built: 2026-12-11.
 
 ## Context
 
@@ -74,4 +74,17 @@ Status: accepted. Date: 2026-12-11.
 
 ## Result
 
-To be filled in once built.
+- Built in #118: backend/log_filter.py (DropQueryString),
+  backend/log_config.json (uvicorn 0.54.0's default config with the
+  filter on uvicorn.access) and --log-config in start.sh.
+- tests/test_log_filter.py, 3 tests: a callback line loses its code and
+  state, a line without a query is unchanged, and the JSON config loads
+  and attaches the filter.
+- Proven locally: the image with GIT_SHA=test123 on port 8001 logged
+  /health?code=secret123&state=abc as "GET /health HTTP/1.1" 200, with
+  the startup lines present; secret123 was found 0 times in docker logs.
+- Proven live on Dec 11 after a real sign-in: journald shows
+  "GET /auth/google/callback HTTP/1.1" 302, and 0 lines contain code=.
+- Found on the way: the client address in every line is 172.17.0.1,
+  Docker's own network, not the visitor. uvicorn does not trust the
+  address Caddy passes on. A later decision.

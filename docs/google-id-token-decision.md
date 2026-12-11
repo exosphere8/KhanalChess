@@ -1,6 +1,6 @@
 # Google ID token decision record
 
-Status: accepted. Date: 2026-12-11.
+Status: built. Date: 2026-12-11. Built: 2026-12-11.
 
 ## Context
 
@@ -83,4 +83,16 @@ Status: accepted. Date: 2026-12-11.
 
 ## Result
 
-To be filled in once built.
+- Built in #119 (38e3d69): read_claims and check_claims in
+  google_auth.py; get_identity turns network errors, non-JSON answers and
+  a missing id_token into GoogleError.
+- tests/test_google_claims.py, 33 tests, no database: every rule refused
+  on its own, unreadable tokens refused, Google's bad answers refused,
+  and the callback answering 502, not 500, for a token without an email.
+  The suite: 88 passed, 0 skipped.
+- Proven live on Dec 11 on 38e3d69: a real Google sign-in logged
+  "GET /auth/google/callback HTTP/1.1" 302, then "GET /me HTTP/1.1" 200.
+  Google's real token passes all six rules.
+- Google skipped its own page on that sign-in: the browser was already
+  signed in to Google and had agreed before. Adding prompt=select_account
+  to the login address would show the account chooser every time.
