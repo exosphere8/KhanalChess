@@ -14,4 +14,5 @@ dist/
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfplan
 crash.log
