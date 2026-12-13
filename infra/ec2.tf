@@ -8,12 +8,10 @@ data "aws_ssm_parameter" "al2023_arm64" {
 data "aws_region" "current" {}
 
 locals {
-  # The image the server starts with. Later deploys change the tag on the
-  # server, not here.
-  api_image = "ghcr.io/exosphere8/khanalchess:ead1067eb955f9b09c90a1712aedfac2304b317c"
-  # The first multi-arch frontend image is published by this change's own
-  # merge, so first boot takes latest; the next deploy pins a commit.
-  web_image = "ghcr.io/exosphere8/khanalchess-frontend:latest"
+  # The images the server starts with (#126, the first with an ARM frontend).
+  # Later deploys change the tags on the server, not here.
+  api_image = "ghcr.io/exosphere8/khanalchess:4cedf93c579ca4356db2448ee03b572b821f1565"
+  web_image = "ghcr.io/exosphere8/khanalchess-frontend:4cedf93c579ca4356db2448ee03b572b821f1565"
 }
 
 resource "aws_instance" "api" {
@@ -46,8 +44,8 @@ resource "aws_instance" "api" {
     web_image    = local.web_image
     region       = data.aws_region.current.region
     db_host      = aws_db_instance.main.address
-    redirect_uri = "https://khanalchess.onrender.com/api/auth/google/callback"
-    frontend_url = "https://khanalchess.onrender.com"
+    redirect_uri = "https://khanalchess.com/api/auth/google/callback"
+    frontend_url = "https://khanalchess.com"
     api_domain   = "api.khanalchess.com"
     site_domain  = "khanalchess.com"
     caddy_image  = "caddy:2.11.9"

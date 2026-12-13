@@ -19,10 +19,16 @@ piece of work, before play against the computer.
    move to POST /move and changes the board only when the answer is valid.
 4. A pawn that reaches the last rank becomes a queen.
 5. The board is 64 buttons, labelled with the square and the piece, so it
-   works with a keyboard and a screen reader. It uses the menu's teal, gold
-   and cream.
+   works with a keyboard and a screen reader.
 6. The API address lives in frontend/src/api.ts, shared by the menu and the
    game.
+7. Updated 2026-12-13: the pieces are our own SVG set in the bishop logo's
+   flat style, gold for White and diamond silver for Black, the colours of
+   the gold bike and diamond unicorn on exosphere8.github.io/nischalkh-site.
+   Font chess symbols became emoji on Windows, so they are gone. The board
+   fills the screen between two player bars, with New game, Flip and Undo
+   below it on phones and beside it on wide screens. Undo steps back through
+   positions the backend already accepted, so it needs no request.
 
 ## Reasons
 

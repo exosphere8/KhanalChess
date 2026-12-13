@@ -6,6 +6,7 @@ START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 def test_legal_move():
     result = validate_move(START, "e2e4")
     assert result["valid"] is True
+    assert result["san"] == "e4"
     assert result["game_over"] is False
 
 
