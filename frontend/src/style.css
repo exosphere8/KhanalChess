@@ -1,11 +1,6 @@
-/* Fonts from exosphere8/nischalkh-site (SIL Open Font License, see the
-   LICENSE files in public/fonts): Dancing Script for titles and names,
-   Lora italic for notes and reading text, Source Sans 3 for the rest. */
+/* Dancing Script, the cursive font from exosphere8/nischalkh-site (SIL Open
+   Font License, see public/fonts), for every word on the site. */
 @font-face { font-family: "Dancing Script"; src: url("/fonts/dancing-script-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
-@font-face { font-family: "Lora"; src: url("/fonts/lora-latin-wght-italic.woff2") format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
-@font-face { font-family: "Source Sans 3"; src: url("/fonts/source-sans-3-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Source Sans 3"; src: url("/fonts/source-sans-3-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
-@font-face { font-family: "Source Sans 3"; src: url("/fonts/source-sans-3-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 
 :root {
   --bg: #0B4F5C;
@@ -24,8 +19,12 @@ body {
   place-items: center;
   background: var(--bg);
   color: var(--text);
-  font-family: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  font-family: "Dancing Script", Georgia, cursive;
+  font-size: 1.25rem; /* the script is small for its size */
 }
+
+/* Buttons do not take the page font by default. */
+button { font-family: inherit; }
 
 .menu { width: min(100%, 28rem); padding: 2rem; text-align: center; }
 
@@ -46,16 +45,12 @@ h1 {
   padding-inline: 0.1em; /* keeps the last letter's swash inside the gradient */
 }
 
-.tagline, .note, .welcome, .about p, .message {
-  font-family: "Lora", Georgia, serif;
-  font-style: italic;
-}
 .tagline { margin: 0 0 2rem; color: var(--muted); }
 .welcome { margin: -1rem 0 1rem; color: var(--text); font-size: 1.15rem; }
 .note { margin: -0.5rem 0 1.5rem; color: var(--muted); font-size: 0.95rem; }
 .btn-wide { display: block; margin: -0.5rem 0 1.25rem; padding: 0.8rem; }
 button.btn { font: inherit; font-weight: 700; line-height: 1.2; cursor: pointer; }
-h2, .player-name, .about .signature { font-family: "Dancing Script", Georgia, cursive; font-weight: 700; }
+h2, .player-name, .about .signature { font-weight: 700; }
 
 /* Menu buttons, the same as on exosphere8.github.io/nischalkh-site: a flat
    gold button with the cursive title font, and cream outline buttons that
@@ -82,7 +77,6 @@ h2, .player-name, .about .signature { font-family: "Dancing Script", Georgia, cu
   border-color: transparent;
   background: var(--accent);
   color: #06323C;
-  font-family: "Dancing Script", Georgia, cursive;
   font-size: 2.4rem;
 }
 .btn-play:hover, .btn-play:focus-visible { background: #F7C462; color: #06323C; }
@@ -134,7 +128,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .player-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 2px solid var(--muted); }
 .player.active .player-dot { background: var(--accent); border-color: var(--accent); }
 .player-name { font-size: 1.3rem; line-height: 1; }
-.player-turn { margin-left: auto; color: var(--accent); font-size: 0.9rem; }
+.player-turn { margin-left: auto; color: var(--accent); font-size: 1.1rem; }
 
 .board {
   display: grid;
@@ -156,7 +150,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 
 .piece { position: absolute; inset: 4%; width: 92%; height: 92%; pointer-events: none; }
 
-.coord { position: absolute; font-size: clamp(0.6rem, 1.6vw, 0.8rem); font-weight: 700; line-height: 1; pointer-events: none; }
+.coord { position: absolute; font-size: clamp(0.75rem, 2vw, 1rem); font-weight: 700; line-height: 1; pointer-events: none; }
 .coord.rank { top: 0.2rem; left: 0.25rem; }
 .coord.file { right: 0.25rem; bottom: 0.2rem; }
 .light .coord { color: #0E5C6A; }
@@ -171,7 +165,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .actions button {
   display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
   min-height: 3.5rem; padding: 0.4rem; border: 0; border-radius: 0.5rem;
-  background: var(--panel); color: var(--text); font: inherit; font-size: 0.9rem; cursor: pointer;
+  background: var(--panel); color: var(--text); font: inherit; font-size: 1.25rem; cursor: pointer;
 }
 .actions button:hover, .actions button:focus-visible { color: var(--accent); }
 .actions button:disabled { opacity: 0.4; cursor: default; }
