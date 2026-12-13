@@ -29,6 +29,10 @@ export const colorOf = (piece: string): Color | null =>
 export const squareName = (index: number): string =>
   "abcdefgh"[index % 8] + String(8 - Math.floor(index / 8));
 
+// The board index of a square name such as "e4".
+export const squareIndex = (name: string): number =>
+  (8 - Number(name[1])) * 8 + "abcdefgh".indexOf(name[0]);
+
 // The move in UCI, the format POST /move takes. A pawn that reaches the
 // last rank becomes a queen for now.
 export function toUci(squares: Squares, from: number, to: number): string {

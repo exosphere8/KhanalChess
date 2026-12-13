@@ -20,5 +20,17 @@ def validate_move(fen: str, uci_move: str) -> dict:
     if move not in board.legal_moves:
         return {"valid": False, "error": "illegal move"}
 
+    # The move in standard notation (e4, Nxf7+), for the move list.
+    san = board.san(move)
     board.push(move)
-    return {"valid": True, "fen": board.fen(), "game_over": board.is_game_over()}
+    return {"valid": True, "san": san, "fen": board.fen(), **game_state(board)}
+
+
+def game_state(board: chess.Board) -> dict:
+    """Whether the game is over and, if so, who won and why."""
+    outcome = board.outcome()
+    if outcome is None:
+        return {"game_over": False, "result": None}
+    winner = {chess.WHITE: "white", chess.BLACK: "black"}.get(outcome.winner)
+    reason = outcome.termination.name.lower().replace("_", " ")
+    return {"game_over": True, "result": {"winner": winner, "reason": reason}}
