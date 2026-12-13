@@ -54,3 +54,43 @@ h1 { margin: 0.5rem 0 0.25rem; font-size: 2.25rem; letter-spacing: 0.04em; }
 .btn-play:hover, .btn-play:focus-visible { background: #F8C46A; color: var(--bg); }
 
 .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+
+/* Game screen: cream and teal squares, gold for the selection and last move. */
+.game { width: min(100%, 36rem); padding: 1rem; }
+
+.game-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+.game-bar h1 { margin: 0; font-size: 1.5rem; }
+.game-bar button { font: inherit; cursor: pointer; }
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  aspect-ratio: 1;
+  border: 0.5rem solid var(--panel);
+  border-radius: 0.5rem;
+}
+
+.square {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  font-size: clamp(1.6rem, 8vw, 2.8rem);
+  line-height: 1;
+  cursor: pointer;
+}
+.square.light { background: var(--text); }
+.square.dark { background: #3E8A91; }
+.square.last { box-shadow: inset 0 0 0 100vmax rgb(244 176 62 / 0.45); }
+.square.selected { box-shadow: inset 0 0 0 0.25rem var(--accent), inset 0 0 0 100vmax rgb(244 176 62 / 0.3); }
+.square:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.square:disabled { cursor: default; }
+
+.piece { pointer-events: none; user-select: none; }
+.piece.white { color: var(--text); -webkit-text-stroke: 1.5px #072f37; }
+.piece.black { color: #072f37; }
+
+.status { margin: 1rem 0 0.25rem; font-size: 1.25rem; font-weight: 700; text-align: center; }
+.message { min-height: 1.5rem; margin: 0; color: var(--accent); text-align: center; }

@@ -31,12 +31,13 @@ in Sydney.
 - Who am I: GET /me answers with the id and display name of the signed-in
   user, or 401. POST /logout ends the session and always answers 204.
 - Frontend: a React opening menu with an original SVG bishop and a
-  Continue with Google button. PLAY and About Us are placeholders for now.
+  Continue with Google button. PLAY opens the game screen: two players on
+  one device, every move checked by POST /move. About Us is a placeholder.
 - Delivery: every merge to main publishes the images and deploys the API
   to AWS (see The pipeline). The frontend is a Render static site that
   rebuilds once all checks on main have passed, and sends /api to AWS.
 
-Not built yet: the game screen and play against the computer.
+Not built yet: play against the computer.
 
 ## Stack
 
