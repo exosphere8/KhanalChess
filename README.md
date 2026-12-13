@@ -122,9 +122,12 @@ built with Terraform (infra/):
 - The API runs as a systemd service. On every start it reads those
   parameters into memory and runs the container on 127.0.0.1:8000, with
   SSL to the database. systemd restarts it after a crash or a reboot.
-- HTTPS: Caddy runs beside the API as a second systemd service, gets a
-  Let's Encrypt certificate for api.khanalchess.com and passes requests
-  to 127.0.0.1:8000.
+- Frontend: the frontend image runs as a third systemd service on
+  127.0.0.1:8080.
+- HTTPS: Caddy runs beside them, gets Let's Encrypt certificates and
+  serves two sites: api.khanalchess.com goes to 127.0.0.1:8000, and
+  khanalchess.com sends /api to the API (without /api) and everything else
+  to the frontend. www.khanalchess.com redirects to khanalchess.com.
 - Data: the database started fresh. The Render one held only two
   sign-in accounts, so nothing was copied.
 - Cutover: one rewrite rule on the Render static site sends /api to
@@ -134,8 +137,9 @@ built with Terraform (infra/):
 - Terraform state lives in a versioned, private S3 bucket with native
   locking.
 
-The Render API service and database are shut down. The frontend moves to
-S3 and CloudFront later.
+The Render API service and database are shut down. The frontend moves
+from Render to this server (docs/frontend-aws-decision.md); Render's static
+site stays until Google sign-in moves to khanalchess.com.
 
 Cost, read from the AWS Price List API: about $34 a month (server $13.31,
 database $21.01), paid from credits.
@@ -166,8 +170,11 @@ database $21.01), paid from credits.
   identities tables mean a new provider adds rows, not columns.
 - docs/session-decision.md: sessions kept in the database, with a cookie
   named kc_session (Secure, HttpOnly, SameSite=Lax, 7 days, no renewal).
-- docs/frontend-hosting-decision.md: the frontend on a free Render static
-  site that sends /api to the API, so the cookie stays first-party.
+- docs/frontend-hosting-decision.md: superseded. The frontend on a free
+  Render static site that sends /api to the API.
+- docs/frontend-aws-decision.md: the frontend on the AWS server, with
+  Caddy serving khanalchess.com and sending /api to the API, so the cookie
+  stays first-party.
 - docs/cookie-domain-decision.md: superseded. It planned our own domain,
   khanalchess.com, for the frontend and the API.
 - docs/typescript-decision.md: switch the frontend to TypeScript in one
