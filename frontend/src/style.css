@@ -32,7 +32,19 @@ body {
 .logo { display: block; height: 9rem; margin: 0 auto; color: var(--accent); }
 .logo-cut { fill: var(--bg); }
 
-h1 { margin: 0.5rem 0 0.25rem; font-family: "Dancing Script", Georgia, cursive; font-size: 3rem; font-weight: 700; }
+/* The KhanalChess name is gold, the same gradient as the White pieces. */
+h1 {
+  margin: 0.5rem 0 0.25rem;
+  font-family: "Dancing Script", Georgia, cursive;
+  font-size: 3rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: linear-gradient(180deg, #FFE7B0 10%, #F4B03E 55%, #A8701C 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  padding-inline: 0.1em; /* keeps the last letter's swash inside the gradient */
+}
 
 .tagline, .note, .welcome, .about p, .message {
   font-family: "Lora", Georgia, serif;
