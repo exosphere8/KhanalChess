@@ -63,6 +63,7 @@ def test_bot_answers_with_its_move_and_the_new_position(signed_in):
     assert response.status_code == 200
     body = response.json()
     assert body["move"] == "h5f7"
+    assert body["san"] == "Qxf7#"
     assert body["game_over"] is True
     assert body["result"] == {"winner": "white", "reason": "checkmate"}
     assert chess.Board(body["fen"]).is_checkmate()
@@ -87,4 +88,5 @@ def test_bot_level_is_checked(signed_in):
 
 def test_move_reports_the_result():
     response = client.post("/move", json={"fen": MATE_IN_ONE, "move": "h5f7"})
+    assert response.json()["san"] == "Qxf7#"
     assert response.json()["result"] == {"winner": "white", "reason": "checkmate"}

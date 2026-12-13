@@ -36,6 +36,13 @@ Option 3, behind sign-in:
 6. POST /move stays open: it only checks a move, costs almost nothing, and
    the frontend already hides the game from signed-out players.
 7. In a bot game, Undo takes back the bot's reply and your move together.
+8. The game screen lists the moves in standard notation (1. e4 e5), which
+   POST /move and POST /bot/move now return as san.
+9. A bot game has a chat. KhanalBot greets you, reacts to captures, checks
+   and the result, and answers your messages, with lines written by hand
+   in frontend/src/quips.ts. Nothing is sent to a server or an AI. A game
+   on one device has no chat: both players sit at the same screen. Chat
+   between people on different devices comes with online play.
 
 ## Reasons
 

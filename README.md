@@ -37,7 +37,9 @@ on AWS in Sydney.
   players are asked to sign in with Google; signed-in players play the bot
   or a friend on the same device. The board uses our own SVG pieces, gold
   for White and diamond silver for Black, with Flip and Undo, and says how
-  the game ended. About Us has support contacts. The KC icon is our own.
+  the game ended. The moves are listed beside the board, and a bot game
+  has a chat where KhanalBot answers and reacts to the game. About Us has
+  support contacts. The KC icon is our own.
 - Delivery: every merge to main publishes the API and frontend images and
   deploys both to AWS (see The pipeline).
 

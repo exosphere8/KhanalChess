@@ -173,9 +173,9 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 /* Wide screens: the board as tall as the window, controls in a side panel. */
 @media (min-width: 900px) {
   .game {
-    --board: min(calc(100dvh - 8rem), calc(100vw - 24rem), 48rem);
+    --board: min(calc(100dvh - 8rem), calc(100vw - 30rem), 48rem);
     display: grid;
-    grid-template-columns: var(--board) 16rem;
+    grid-template-columns: var(--board) 21rem;
     grid-template-rows: auto 1fr;
     column-gap: 1.5rem;
     align-items: start;
@@ -184,14 +184,14 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
   }
   .board-col { grid-column: 1; grid-row: 1 / span 2; }
   .game-bar { grid-column: 2; grid-row: 1; }
-  .side { grid-column: 2; grid-row: 2; }
-  .actions { grid-template-columns: 1fr; }
-  .actions button { flex-direction: row; justify-content: flex-start; gap: 0.75rem; padding-inline: 1rem; }
+  /* The side panel is as tall as the board; the chat takes what is left. */
+  .side { grid-column: 2; grid-row: 2; height: calc(var(--board) + 1rem); min-height: 0; }
+  .actions button { min-height: 3.25rem; }
 }
 
 @media (max-width: 600px) {
   .game { width: 100vw; }
-  .game-bar, .player, .actions { margin-inline: 0.5rem; }
+  .game-bar, .player, .actions, .panel { margin-inline: 0.5rem; }
   .board { border-radius: 0; }
 }
 
@@ -211,3 +211,38 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .contacts { padding-left: 1.2rem; }
 .contacts li { margin: 0.4rem 0; }
 .about .signature { margin-top: 1.5rem; text-align: right; color: var(--accent); font-size: 2.2rem; font-style: normal; }
+
+/* Moves and chat: two panels in the side column. */
+.panel { display: flex; flex-direction: column; min-height: 0; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: var(--panel); }
+.panel-title { margin: 0 0 0.25rem; color: var(--accent); font-size: 1.3rem; }
+.panel-empty { margin: 0; color: var(--muted); }
+
+/* On phones the moves run in one line that scrolls sideways. */
+.moves { display: flex; gap: 0.25rem 0.75rem; margin: 0; padding: 0; overflow-x: auto; list-style: none; white-space: nowrap; }
+.moves li { display: flex; gap: 0.4rem; align-items: baseline; }
+.move-no { color: var(--muted); }
+.move { justify-self: start; padding: 0 0.3rem; border-radius: 0.3rem; }
+.move.current { background: var(--accent); color: #06323C; font-weight: 700; }
+
+.chat-feed { display: flex; flex-direction: column; gap: 0.4rem; flex: 1 1 auto; min-height: 4rem; max-height: 12rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.chat-msg { max-width: 85%; padding: 0.3rem 0.6rem; border-radius: 0.75rem; line-height: 1.25; overflow-wrap: anywhere; }
+.chat-msg.bot { align-self: flex-start; background: #0E5C6A; border-bottom-left-radius: 0.2rem; }
+.chat-msg.you { align-self: flex-end; background: var(--accent); color: #06323C; border-bottom-right-radius: 0.2rem; }
+.chat-from { display: block; font-size: 0.85em; font-weight: 700; opacity: 0.75; }
+.chips { display: flex; gap: 0.4rem; margin: 0.5rem 0; }
+.chips button { padding: 0.2rem 0.7rem; border: 2px solid var(--text); border-radius: 999px; background: transparent; color: var(--text); cursor: pointer; }
+.chips button:hover, .chips button:focus-visible { background: var(--text); color: #06323C; }
+.chat-form { display: flex; gap: 0.4rem; }
+.chat-form input { flex: 1; min-width: 0; padding: 0.4rem 0.6rem; border: 2px solid #22606C; border-radius: 10px; background: #06323C; color: var(--text); font: inherit; }
+.chat-form input:focus { outline: none; border-color: var(--accent); }
+.chat-form button { padding: 0.4rem 0.9rem; border: 0; border-radius: 10px; background: var(--accent); color: #06323C; font-weight: 700; cursor: pointer; }
+.chat-form button:hover { background: #F7C462; }
+
+/* Wide screens: the moves in a table, the chat filling the column. */
+@media (min-width: 900px) {
+  .moves-panel { flex: 0 1 auto; max-height: 11rem; }
+  .moves { flex-direction: column; overflow-x: visible; overflow-y: auto; }
+  .moves li { display: grid; grid-template-columns: 2.25rem 1fr 1fr; }
+  .chat { flex: 1 1 0; }
+  .chat-feed { max-height: none; }
+}

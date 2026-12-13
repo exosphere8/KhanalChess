@@ -1,13 +1,21 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError, postBotMove, postMove, type Result } from "./api";
 import Board from "./Board";
+import Chat, { type ChatMessage } from "./Chat";
 import { colorOf, parseFen, squareIndex, START_FEN, toUci } from "./fen";
+import MoveList from "./MoveList";
+import { botLine, botReply, eventFor, type BotEvent } from "./quips";
 
 export type Mode = "bot" | "friend";
 
-type Position = { fen: string; lastMove: [number, number] | null; result: Result | null };
+type Position = {
+  fen: string;
+  lastMove: [number, number] | null;
+  result: Result | null;
+  san: string | null;
+};
 
-const START: Position = { fen: START_FEN, lastMove: null, result: null };
+const START: Position = { fen: START_FEN, lastMove: null, result: null, san: null };
 const LEVELS = ["Easy", "Medium", "Hard"];
 
 function PlayerBar({ name, active }: { name: string; active: boolean }) {
@@ -35,6 +43,29 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
   const [waiting, setWaiting] = useState(false);
   const [flipped, setFlipped] = useState(false);
   const [level, setLevel] = useState(2);
+  const nextId = useRef(1);
+  const [chat, setChat] = useState<ChatMessage[]>(() =>
+    mode === "bot" ? [{ id: 0, from: "bot", text: botLine("start") }] : [],
+  );
+
+  function say(from: ChatMessage["from"], text: string) {
+    const id = nextId.current++;
+    setChat((messages) => [...messages, { id, from, text }]);
+  }
+
+  // KhanalBot's reaction to a move: the game's end, a check or a capture.
+  function react(san: string, byBot: boolean, ended: Result | null) {
+    if (mode !== "bot") return;
+    let event: BotEvent | null;
+    if (ended) event = !ended.winner ? "draw" : ended.winner === "white" ? "you-win" : "bot-wins";
+    else event = eventFor(san, byBot);
+    if (event) say("bot", botLine(event));
+  }
+
+  function sendChat(text: string) {
+    say("you", text);
+    setTimeout(() => say("bot", botReply(text)), 600);
+  }
 
   const { fen, lastMove, result } = history[history.length - 1];
   const { squares, turn } = parseFen(fen);
@@ -68,13 +99,26 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
         return;
       }
       setMessage("");
-      let next = [...history, { fen: answer.fen, lastMove: [from, index] as [number, number], result: answer.result }];
+      const mine: Position = {
+        fen: answer.fen,
+        lastMove: [from, index],
+        result: answer.result,
+        san: answer.san,
+      };
+      let next = [...history, mine];
       setHistory(next);
+      react(answer.san, false, answer.result);
       if (mode === "bot" && !answer.game_over) {
         const reply = await postBotMove(answer.fen, level);
-        const move: [number, number] = [squareIndex(reply.move.slice(0, 2)), squareIndex(reply.move.slice(2, 4))];
-        next = [...next, { fen: reply.fen, lastMove: move, result: reply.result }];
+        const theirs: Position = {
+          fen: reply.fen,
+          lastMove: [squareIndex(reply.move.slice(0, 2)), squareIndex(reply.move.slice(2, 4))],
+          result: reply.result,
+          san: reply.san,
+        };
+        next = [...next, theirs];
         setHistory(next);
+        react(reply.san, true, reply.result);
       }
     } catch (error) {
       failed(error);
@@ -87,6 +131,7 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
     setHistory([START]);
     setSelected(null);
     setMessage("");
+    if (mode === "bot") say("bot", botLine("start"));
   }
 
   function undo() {
@@ -163,6 +208,8 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
             Undo
           </button>
         </nav>
+        <MoveList moves={history.slice(1).map((p) => p.san ?? "")} />
+        {mode === "bot" && <Chat messages={chat} playerName={playerName} onSend={sendChat} />}
       </section>
     </main>
   );

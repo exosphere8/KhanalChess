@@ -69,6 +69,12 @@ describe("Game", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("has no chat in a game between two people on one device", () => {
+    render(<Game mode="friend" playerName="Night Pool" />);
+    expect(screen.queryByRole("region", { name: "Chat" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Moves" })).toBeTruthy();
+  });
+
   it("flips the board so Black is at the bottom", () => {
     render(<Game mode="friend" playerName="Night Pool" />);
     const first = () => screen.getAllByRole("button").find((b) => b.classList.contains("square"));
@@ -112,8 +118,8 @@ describe("Game against the bot", () => {
   function botGame() {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(reply({ valid: true, fen: AFTER_E4, game_over: false, result: null }))
-      .mockResolvedValueOnce(reply({ move: "e7e5", fen: AFTER_E5, game_over: false, result: null }));
+      .mockResolvedValueOnce(reply({ valid: true, san: "e4", fen: AFTER_E4, game_over: false, result: null }))
+      .mockResolvedValueOnce(reply({ move: "e7e5", san: "e5", fen: AFTER_E5, game_over: false, result: null }));
     vi.stubGlobal("fetch", fetchMock);
     render(<Game mode="bot" playerName="Night Pool" />);
     return fetchMock;
@@ -139,6 +145,29 @@ describe("Game against the bot", () => {
     expect(JSON.parse(init.body)).toEqual({ fen: AFTER_E4, level: 3 });
   });
 
+  it("lists the moves and greets you in the chat", async () => {
+    botGame();
+    expect(screen.getByText("No moves yet.")).toBeTruthy();
+    expect(document.querySelectorAll(".chat-msg.bot")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "e2, white pawn" }));
+    fireEvent.click(screen.getByRole("button", { name: "e4" }));
+    await screen.findByRole("button", { name: "e5, black pawn" });
+
+    const moves = screen.getByRole("region", { name: "Moves" });
+    expect(moves.textContent).toBe("Moves1.e4e5");
+  });
+
+  it("answers your chat messages", async () => {
+    botGame();
+    fireEvent.click(screen.getByRole("button", { name: "GG" }));
+    expect(document.querySelector(".chat-msg.you")?.textContent).toBe("Night PoolGG");
+    await waitFor(() => expect(document.querySelectorAll(".chat-msg.bot")).toHaveLength(2));
+
+    fireEvent.change(screen.getByLabelText("Chat message"), { target: { value: "hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(document.querySelectorAll(".chat-msg.you")).toHaveLength(2);
+  });
+
   it("undoes the bot's reply and your move together", async () => {
     botGame();
     fireEvent.click(screen.getByRole("button", { name: "e2, white pawn" }));
@@ -155,7 +184,7 @@ describe("Game against the bot", () => {
       "fetch",
       vi
         .fn()
-        .mockResolvedValueOnce(reply({ valid: true, fen: AFTER_E4, game_over: false, result: null }))
+        .mockResolvedValueOnce(reply({ valid: true, san: "e4", fen: AFTER_E4, game_over: false, result: null }))
         .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) }),
     );
     render(<Game mode="bot" playerName="Night Pool" />);

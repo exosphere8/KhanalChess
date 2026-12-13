@@ -20,8 +20,10 @@ def validate_move(fen: str, uci_move: str) -> dict:
     if move not in board.legal_moves:
         return {"valid": False, "error": "illegal move"}
 
+    # The move in standard notation (e4, Nxf7+), for the move list.
+    san = board.san(move)
     board.push(move)
-    return {"valid": True, "fen": board.fen(), **game_state(board)}
+    return {"valid": True, "san": san, "fen": board.fen(), **game_state(board)}
 
 
 def game_state(board: chess.Board) -> dict:

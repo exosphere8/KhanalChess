@@ -5,10 +5,10 @@ export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 export type Result = { winner: "white" | "black" | null; reason: string };
 
 export type MoveResult =
-  | { valid: true; fen: string; game_over: boolean; result: Result | null }
+  | { valid: true; san: string; fen: string; game_over: boolean; result: Result | null }
   | { valid: false; error: string };
 
-export type BotResult = { move: string; fen: string; game_over: boolean; result: Result | null };
+export type BotResult = { move: string; san: string; fen: string; game_over: boolean; result: Result | null };
 
 export type User = { id: number; display_name: string };
 

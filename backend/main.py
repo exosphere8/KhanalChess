@@ -82,8 +82,9 @@ def bot_move(body: BotRequest, request: Request):
     if board.is_game_over():
         raise HTTPException(status_code=400, detail="the game is over")
     move = choose_move(body.fen, body.level)
+    san = board.san(move)
     board.push(move)
-    return {"move": move.uci(), "fen": board.fen(), **game_state(board)}
+    return {"move": move.uci(), "san": san, "fen": board.fen(), **game_state(board)}
 
 
 @app.get("/me")
