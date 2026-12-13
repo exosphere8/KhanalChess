@@ -1,0 +1,13 @@
+{
+  "name": "KhanalChess",
+  "short_name": "KhanalChess",
+  "description": "A minimalistic chess game.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B4F5C",
+  "theme_color": "#0B4F5C",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
