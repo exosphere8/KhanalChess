@@ -137,12 +137,11 @@ jobs:
           IMAGE=ghcr.io/exosphere8/khanalchess
           docker build --label "org.opencontainers.image.source=https://github.com/exosphere8/KhanalChess" --build-arg "GIT_SHA=$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA-amd64" .
           docker push "$IMAGE:$GITHUB_SHA-amd64"
-      - name: Build and push frontend image
+      - name: Build and push the amd64 frontend image
         run: |
           IMAGE=ghcr.io/exosphere8/khanalchess-frontend
-          docker build --label "org.opencontainers.image.source=https://github.com/exosphere8/KhanalChess" -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" frontend
-          docker push "$IMAGE:$GITHUB_SHA"
-          docker push "$IMAGE:latest"
+          docker build --label "org.opencontainers.image.source=https://github.com/exosphere8/KhanalChess" -t "$IMAGE:$GITHUB_SHA-amd64" frontend
+          docker push "$IMAGE:$GITHUB_SHA-amd64"
 
   publish-arm64:
     needs: [test, docker, docker-arm64, lint, frontend]
@@ -162,6 +161,11 @@ jobs:
           IMAGE=ghcr.io/exosphere8/khanalchess
           docker build --label "org.opencontainers.image.source=https://github.com/exosphere8/KhanalChess" --build-arg "GIT_SHA=$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA-arm64" .
           docker push "$IMAGE:$GITHUB_SHA-arm64"
+      - name: Build and push the arm64 frontend image
+        run: |
+          IMAGE=ghcr.io/exosphere8/khanalchess-frontend
+          docker build --label "org.opencontainers.image.source=https://github.com/exosphere8/KhanalChess" -t "$IMAGE:$GITHUB_SHA-arm64" frontend
+          docker push "$IMAGE:$GITHUB_SHA-arm64"
 
   publish:
     needs: [publish-amd64, publish-arm64]
@@ -180,6 +184,9 @@ jobs:
           IMAGE=ghcr.io/exosphere8/khanalchess
           docker buildx imagetools create -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" "$IMAGE:$GITHUB_SHA-amd64" "$IMAGE:$GITHUB_SHA-arm64"
           docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA"
+          WEB=ghcr.io/exosphere8/khanalchess-frontend
+          docker buildx imagetools create -t "$WEB:$GITHUB_SHA" -t "$WEB:latest" "$WEB:$GITHUB_SHA-amd64" "$WEB:$GITHUB_SHA-arm64"
+          docker buildx imagetools inspect "$WEB:$GITHUB_SHA"
 
   frontend:
     runs-on: ubuntu-26.04

@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# The site and the API share one address: Caddy sends /api to the API.
+ENV VITE_API_URL=/api
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine

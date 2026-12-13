@@ -1,5 +1,5 @@
 #!/bin/bash
-# First boot of the API server: Docker, the start script and the service.
+# First boot of the server: Docker, the API and frontend services, Caddy.
 set -euo pipefail
 
 dnf install -y docker
@@ -7,6 +7,7 @@ systemctl enable --now docker
 
 mkdir -p /etc/khanalchess
 echo "${image}" > /etc/khanalchess/image
+echo "${web_image}" > /etc/khanalchess/web-image
 
 cat > /usr/local/bin/khanalchess-api-start <<'SCRIPT'
 #!/bin/bash
@@ -50,10 +51,52 @@ RestartSec=5
 WantedBy=multi-user.target
 UNIT
 
+cat > /usr/local/bin/khanalchess-web-start <<'SCRIPT'
+#!/bin/bash
+# Run the frontend container: nginx serving the built site, local only.
+set -euo pipefail
+IMAGE=$(cat /etc/khanalchess/web-image)
+docker rm -f khanalchess-web >/dev/null 2>&1 || true
+exec docker run --rm --name khanalchess-web -p 127.0.0.1:8080:8080 "$IMAGE"
+SCRIPT
+chmod 755 /usr/local/bin/khanalchess-web-start
+
+cat > /etc/systemd/system/khanalchess-web.service <<'UNIT'
+[Unit]
+Description=KhanalChess frontend container
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/khanalchess-web-start
+ExecStop=/usr/bin/docker stop khanalchess-web
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
 mkdir -p /var/lib/caddy
 cat > /etc/khanalchess/Caddyfile <<'CADDY'
 ${api_domain} {
     reverse_proxy 127.0.0.1:8000
+}
+
+# The site: /api goes to the API without its /api prefix, as Render's
+# rewrite did, so the browser talks to one address. The rest is the frontend.
+${site_domain} {
+    handle_path /api/* {
+        reverse_proxy 127.0.0.1:8000
+    }
+    handle {
+        reverse_proxy 127.0.0.1:8080
+    }
+}
+
+www.${site_domain} {
+    redir https://${site_domain}{uri} permanent
 }
 CADDY
 
@@ -61,7 +104,7 @@ cat > /etc/systemd/system/khanalchess-caddy.service <<'UNIT'
 [Unit]
 Description=KhanalChess HTTPS proxy (Caddy)
 Requires=docker.service
-After=docker.service network-online.target khanalchess-api.service
+After=docker.service network-online.target khanalchess-api.service khanalchess-web.service
 Wants=network-online.target
 
 [Service]
@@ -76,4 +119,4 @@ WantedBy=multi-user.target
 UNIT
 
 systemctl daemon-reload
-systemctl enable --now khanalchess-api khanalchess-caddy
+systemctl enable --now khanalchess-api khanalchess-web khanalchess-caddy

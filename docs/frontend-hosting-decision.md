@@ -1,6 +1,6 @@
 # Frontend hosting decision record
 
-Status: accepted, built. Date: 2026-12-05.
+Status: superseded by docs/frontend-aws-decision.md. Date: 2026-12-05.
 Supersedes docs/cookie-domain-decision.md.
 
 ## Context

@@ -33,14 +33,14 @@ resource "aws_iam_role" "github_deploy" {
   max_session_duration = 3600
 }
 
-# The one sentence CI may say: pull this commit's image, then restart.
+# The one sentence CI may say: pull this commit's images, then restart.
 resource "aws_ssm_document" "deploy" {
   name            = "khanalchess-deploy"
   document_type   = "Command"
   document_format = "YAML"
   content         = <<-DOC
     schemaVersion: "2.2"
-    description: Deploy the KhanalChess API image of one commit.
+    description: Deploy the KhanalChess API and frontend images of one commit.
     parameters:
       Commit:
         type: String
@@ -53,8 +53,10 @@ resource "aws_ssm_document" "deploy" {
           runCommand:
             - set -eu
             - docker pull "ghcr.io/exosphere8/khanalchess:{{ Commit }}"
+            - docker pull "ghcr.io/exosphere8/khanalchess-frontend:{{ Commit }}"
             - echo "ghcr.io/exosphere8/khanalchess:{{ Commit }}" > /etc/khanalchess/image
-            - systemctl restart khanalchess-api
+            - echo "ghcr.io/exosphere8/khanalchess-frontend:{{ Commit }}" > /etc/khanalchess/web-image
+            - systemctl restart khanalchess-api khanalchess-web
             - echo "Deployed {{ Commit }}"
   DOC
 }
