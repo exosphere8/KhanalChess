@@ -80,4 +80,8 @@ shut down after it.
 
 ## Result
 
-To be filled in after the apply.
+Built on 2026-12-13. Terraform replaced the server with the new start
+script, CI published the frontend image and deployed it, and
+https://khanalchess.com now serves the menu over HTTPS from the AWS
+server. Google sign-in moved to khanalchess.com in the next pull request,
+then the Render static site was deleted.

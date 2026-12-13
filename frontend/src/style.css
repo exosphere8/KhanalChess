@@ -1,7 +1,8 @@
 /* Fonts from exosphere8/nischalkh-site (SIL Open Font License, see the
-   LICENSE files in public/fonts): Dancing Script for titles, Source Sans 3
-   for text. */
+   LICENSE files in public/fonts): Dancing Script for titles and names,
+   Lora italic for notes and reading text, Source Sans 3 for the rest. */
 @font-face { font-family: "Dancing Script"; src: url("/fonts/dancing-script-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Lora"; src: url("/fonts/lora-latin-wght-italic.woff2") format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
 @font-face { font-family: "Source Sans 3"; src: url("/fonts/source-sans-3-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Source Sans 3"; src: url("/fonts/source-sans-3-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
 @font-face { font-family: "Source Sans 3"; src: url("/fonts/source-sans-3-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
@@ -33,7 +34,16 @@ body {
 
 h1 { margin: 0.5rem 0 0.25rem; font-family: "Dancing Script", Georgia, cursive; font-size: 3rem; font-weight: 700; }
 
+.tagline, .note, .welcome, .about p, .message {
+  font-family: "Lora", Georgia, serif;
+  font-style: italic;
+}
 .tagline { margin: 0 0 2rem; color: var(--muted); }
+.welcome { margin: -1rem 0 1rem; color: var(--text); font-size: 1.15rem; }
+.note { margin: -0.5rem 0 1.5rem; color: var(--muted); font-size: 0.95rem; }
+.btn-wide { display: block; margin: -0.5rem 0 1.25rem; padding: 0.8rem; }
+button.btn { font: inherit; cursor: pointer; }
+h2, .player-name, .about .signature { font-family: "Dancing Script", Georgia, cursive; font-weight: 700; }
 
 .btn {
   display: inline-block;
@@ -86,7 +96,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .player.active { background: var(--panel); color: var(--text); }
 .player-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 2px solid var(--muted); }
 .player.active .player-dot { background: var(--accent); border-color: var(--accent); }
-.player-name { font-weight: 700; }
+.player-name { font-size: 1.3rem; line-height: 1; }
 .player-turn { margin-left: auto; color: var(--accent); font-size: 0.9rem; }
 
 .board {
@@ -153,3 +163,20 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
   .game-bar, .player, .actions { margin-inline: 0.5rem; }
   .board { border-radius: 0; }
 }
+
+/* Bot level: three toggle buttons. */
+.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; padding: 0.25rem; border-radius: 0.5rem; background: var(--panel); }
+.levels button { min-height: 2.75rem; border: 0; border-radius: 0.35rem; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.levels button[aria-pressed="true"] { background: var(--accent); color: var(--bg); font-weight: 700; }
+@media (max-width: 600px) { .levels { margin-inline: 0.5rem; } }
+
+/* About Us: one readable column, signed at the end. */
+.about { width: min(100%, 40rem); margin-inline: auto; padding: 1.5rem 1rem 3rem; line-height: 1.6; }
+.about .logo { height: 6rem; }
+.about h1 { text-align: center; }
+.about h2 { margin: 2rem 0 0.5rem; color: var(--accent); font-size: 2rem; }
+.about .lead { font-size: 1.2rem; color: var(--text); }
+.about a { color: var(--accent); }
+.contacts { padding-left: 1.2rem; }
+.contacts li { margin: 0.4rem 0; }
+.about .signature { margin-top: 1.5rem; text-align: right; color: var(--accent); font-size: 2.2rem; font-style: normal; }

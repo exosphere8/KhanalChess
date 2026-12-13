@@ -7,9 +7,9 @@ to end.
 Started on November 11, 2026, as a personal challenge: take an idea from my
 head to a deployed product, one small reviewed change at a time.
 
-Live app: https://khanalchess.onrender.com, with the API behind it at /api.
-Live API: https://api.khanalchess.com (try /health or /version), on AWS
-in Sydney.
+Live app: https://khanalchess.com, with the API behind it at /api.
+Live API: https://api.khanalchess.com (try /health or /version). Both run
+on AWS in Sydney.
 
 ## What works today
 
@@ -30,14 +30,16 @@ in Sydney.
   Secure, HttpOnly, SameSite=Lax and lasts 7 days.
 - Who am I: GET /me answers with the id and display name of the signed-in
   user, or 401. POST /logout ends the session and always answers 204.
-- Frontend: a React opening menu with an original SVG bishop and a
-  Continue with Google button. PLAY opens the game screen: two players on
-  one device, every move checked by POST /move. About Us is a placeholder.
-- Delivery: every merge to main publishes the images and deploys the API
-  to AWS (see The pipeline). The frontend is a Render static site that
-  rebuilds once all checks on main have passed, and sends /api to AWS.
-
-Not built yet: play against the computer.
+- Bot: POST /bot/move answers with the bot's reply at three levels (Easy,
+  Medium, Hard), for signed-in players only. It is a small alpha-beta
+  search on python-chess, capped at 1.5 seconds a move.
+- Frontend: a React opening menu with an original SVG bishop. Signed-out
+  players are asked to sign in with Google; signed-in players play the bot
+  or a friend on the same device. The board uses our own SVG pieces, gold
+  for White and diamond silver for Black, with Flip and Undo, and says how
+  the game ended. About Us has support contacts. The KC icon is our own.
+- Delivery: every merge to main publishes the API and frontend images and
+  deploys both to AWS (see The pipeline).
 
 ## Stack
 
@@ -45,7 +47,7 @@ Not built yet: play against the computer.
   ORM), httpx2 for the call to Google
 - Frontend: React, TypeScript, Vite, Vitest, ESLint
 - DevOps: Docker, Docker Compose, GitHub Actions, GHCR, Dependabot,
-  gitleaks, Caddy; Render for the frontend
+  gitleaks, Caddy
 - Infrastructure: Terraform on AWS (VPC, RDS, EC2, IAM, SSM Parameter
   Store and Run Command, GitHub OIDC), with its state in S3; Kubernetes
   later.
@@ -130,16 +132,14 @@ built with Terraform (infra/):
   to the frontend. www.khanalchess.com redirects to khanalchess.com.
 - Data: the database started fresh. The Render one held only two
   sign-in accounts, so nothing was copied.
-- Cutover: one rewrite rule on the Render static site sends /api to
-  https://api.khanalchess.com. Putting the old address back undoes it.
 - Delivery: CI deploys through SSM Run Command with GitHub OIDC (see The
   pipeline).
 - Terraform state lives in a versioned, private S3 bucket with native
   locking.
 
-The Render API service and database are shut down. The frontend moves
-from Render to this server (docs/frontend-aws-decision.md); Render's static
-site stays until Google sign-in moves to khanalchess.com.
+The frontend followed on 13 December 2026 (docs/frontend-aws-decision.md),
+and Google sign-in moved to khanalchess.com. Nothing runs on Render any
+more.
 
 Cost, read from the AWS Price List API: about $34 a month (server $13.31,
 database $21.01), paid from credits.
@@ -192,6 +192,10 @@ database $21.01), paid from credits.
   and a free Let's Encrypt certificate.
 - docs/ci-aws-deploy-decision.md: CI deploys through GitHub OIDC and our
   own SSM document, with no stored keys.
+- docs/game-screen-decision.md: the game screen, with the backend as the
+  only judge of the rules.
+- docs/bot-decision.md: a small bot of our own in Python, and sign-in
+  before playing.
 
 Each record states its own status at the top.
 
@@ -245,9 +249,9 @@ npm run build for the other checks.
 
 ## Roadmap
 
-1. Move the API and the database to AWS with Terraform (done, December
-   2026). Next: the frontend on S3 and CloudFront.
-2. The game screen, starting with play against the computer.
+1. Move the API, the database and the frontend to AWS with Terraform
+   (done, December 2026).
+2. The game screen and play against the computer (done).
 3. Switch the frontend to TypeScript, in one pull request (done).
 4. A leaderboard, once there are enough players.
 
