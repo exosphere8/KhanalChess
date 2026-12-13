@@ -31,7 +31,7 @@ describe("App when signed out", () => {
     render(<App />);
     const signIn = await screen.findByRole("link", { name: "Sign in to play" });
     expect(signIn.getAttribute("href")).toBe("http://localhost:8000/auth/google/login");
-    expect(screen.queryByRole("link", { name: "PLAY" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Play" })).toBeNull();
   });
 
   it("keeps the game closed even when #play is typed", async () => {
@@ -60,7 +60,7 @@ describe("App when signed in", () => {
     const fetchMock = signedIn({ id: 5, display_name: "Night Pool" });
     render(<App />);
     expect(await screen.findByText("Welcome, Night Pool")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "PLAY" }).getAttribute("href")).toBe("#play");
+    expect(screen.getByRole("link", { name: "Play" }).getAttribute("href")).toBe("#play");
     expect(screen.getByRole("link", { name: "Play a friend on this device" })).toBeTruthy();
     expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:8000/me");
   });
@@ -73,7 +73,7 @@ describe("App when signed in", () => {
     expect(screen.getByRole("grid", { name: "Chess board" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Bot level" })).toBeTruthy();
     await go("");
-    expect(screen.getByRole("link", { name: "PLAY" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Play" })).toBeTruthy();
   });
 
   it("signs out", async () => {
