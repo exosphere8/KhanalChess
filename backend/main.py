@@ -1,13 +1,15 @@
 import os
 import secrets
 
+import chess
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from backend import google_auth, sessions, users
+from backend.bot import choose_move
 from backend.db import db_available
-from backend.game import validate_move
+from backend.game import game_state, validate_move
 from backend.session_cookie import (
     COOKIE_NAME,
     LIFETIME,
@@ -26,6 +28,21 @@ app = FastAPI(title="KhanalChess")
 class MoveRequest(BaseModel):
     fen: str = Field(max_length=100)
     move: str = Field(max_length=5)
+
+
+class BotRequest(BaseModel):
+    fen: str = Field(max_length=100)
+    level: int = Field(default=2, ge=1, le=3)
+
+
+def signed_in_user(request: Request) -> dict:
+    """The signed-in user, or a 401."""
+    token = request.cookies.get(COOKIE_NAME)
+    user_id = sessions.lookup(token) if token else None
+    user = users.get(user_id) if user_id is not None else None
+    if user is None:
+        raise HTTPException(status_code=401, detail="please sign in first")
+    return user
 
 
 @app.get("/health")
@@ -52,14 +69,27 @@ def move(request: MoveRequest):
     return validate_move(request.fen, request.move)
 
 
+@app.post("/bot/move")
+def bot_move(body: BotRequest, request: Request):
+    # Only signed-in players get the bot: each answer costs up to 1.5 s of CPU.
+    signed_in_user(request)
+    try:
+        board = chess.Board(body.fen)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="invalid position") from None
+    if not board.is_valid():
+        raise HTTPException(status_code=400, detail="invalid position")
+    if board.is_game_over():
+        raise HTTPException(status_code=400, detail="the game is over")
+    move = choose_move(body.fen, body.level)
+    san = board.san(move)
+    board.push(move)
+    return {"move": move.uci(), "san": san, "fen": board.fen(), **game_state(board)}
+
+
 @app.get("/me")
 def me(request: Request):
-    token = request.cookies.get(COOKIE_NAME)
-    user_id = sessions.lookup(token) if token else None
-    user = users.get(user_id) if user_id is not None else None
-    if user is None:
-        raise HTTPException(status_code=401, detail="please sign in first")
-    return user
+    return signed_in_user(request)
 
 
 @app.post("/logout", status_code=204)

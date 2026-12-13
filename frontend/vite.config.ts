@@ -4,7 +4,8 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   // Locally, run `VITE_API_URL=/api npm run dev` to reach the API the way
-  // Render does: /api on the page's own address, with /api removed.
+  // Caddy does on khanalchess.com: /api on the page's own address, with /api
+  // removed.
   server: {
     proxy: {
       "/api": {
