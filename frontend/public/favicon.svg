@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- KhanalChess tab icon: a gold KC monogram on the site's teal. -->
+  <rect width="64" height="64" rx="14" fill="#0B4F5C"/>
+  <g fill="none" stroke="#F4B03E" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 17v30M27 17 13.5 32 27 47"/>
+    <path d="M52 22.5A11 14.5 0 1 0 52 41.5"/>
+  </g>
+</svg>
