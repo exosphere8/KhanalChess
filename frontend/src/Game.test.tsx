@@ -65,4 +65,27 @@ describe("Game", () => {
     fireEvent.click(screen.getByRole("button", { name: "e5" }));
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("flips the board so Black is at the bottom", () => {
+    render(<Game />);
+    const first = () => screen.getAllByRole("button").find((b) => b.classList.contains("square"));
+    expect(first()?.getAttribute("aria-label")).toBe("a8, black rook");
+    fireEvent.click(screen.getByRole("button", { name: "Flip" }));
+    expect(first()?.getAttribute("aria-label")).toBe("h1, white rook");
+  });
+
+  it("undoes the last move without asking the backend", async () => {
+    const fetchMock = answer({ valid: true, fen: AFTER_E4, game_over: false });
+    render(<Game />);
+    const undo = screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement;
+    expect(undo.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "e2, white pawn" }));
+    fireEvent.click(screen.getByRole("button", { name: "e4" }));
+    await screen.findByRole("button", { name: "e4, white pawn" });
+
+    fireEvent.click(undo);
+    expect(screen.getByRole("button", { name: "e2, white pawn" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("White to move");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
