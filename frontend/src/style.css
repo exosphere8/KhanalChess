@@ -1,6 +1,11 @@
-/* Dancing Script, the cursive font from exosphere8/nischalkh-site (SIL Open
-   Font License, see public/fonts), for every word on the site. */
+/* The fonts of exosphere8/nischalkh-site (SIL Open Font License, see
+   public/fonts): Source Sans 3 for text and buttons, Lora italic for the
+   tagline and reading text, and Dancing Script for titles and names. */
 @font-face { font-family: "Dancing Script"; src: url("/fonts/dancing-script-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Lora"; src: url("/fonts/lora-latin-wght-italic.woff2") format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "Source Sans 3"; src: url("/fonts/source-sans-3-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Source Sans 3"; src: url("/fonts/source-sans-3-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Source Sans 3"; src: url("/fonts/source-sans-3-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 
 :root {
   --bg: #0B4F5C;
@@ -19,8 +24,7 @@ body {
   place-items: center;
   background: var(--bg);
   color: var(--text);
-  font-family: "Dancing Script", Georgia, cursive;
-  font-size: 1.25rem; /* the script is small for its size */
+  font-family: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
 }
 
 /* Buttons do not take the page font by default. */
@@ -45,12 +49,19 @@ h1 {
   padding-inline: 0.1em; /* keeps the last letter's swash inside the gradient */
 }
 
-.tagline { margin: 0 0 2rem; color: var(--muted); }
+.tagline, .note, .welcome, .about p, .message, .panel-empty, .dialog-text, .dialog-warn {
+  font-family: "Lora", Georgia, serif;
+  font-style: italic;
+}
+.tagline { margin: 0 0 2rem; color: var(--muted); font-size: 1.1rem; }
 .welcome { margin: -1rem 0 1rem; color: var(--text); font-size: 1.15rem; }
 .note { margin: -0.5rem 0 1.5rem; color: var(--muted); font-size: 0.95rem; }
 .btn-wide { display: block; margin: -0.5rem 0 1.25rem; padding: 0.8rem; }
 button.btn { font: inherit; font-weight: 700; line-height: 1.2; cursor: pointer; }
-h2, .player-name, .about .signature { font-weight: 700; }
+h2, .player-name, .panel-title, .about .signature, .btn-play {
+  font-family: "Dancing Script", Georgia, cursive;
+  font-weight: 700;
+}
 
 /* Menu buttons, the same as on exosphere8.github.io/nischalkh-site: a flat
    gold button with the cursive title font, and cream outline buttons that
@@ -81,8 +92,9 @@ h2, .player-name, .about .signature { font-weight: 700; }
 }
 .btn-play:hover, .btn-play:focus-visible { background: #F7C462; color: #06323C; }
 
-/* The logo floats gently over a gold glow. */
-.menu .logo { animation: float 4s ease-in-out infinite; filter: drop-shadow(0 10px 18px rgb(244 176 62 / 0.35)); }
+/* The logo sits over a soft gold glow; it stays still, so slow devices
+   do not repaint it every frame. */
+.menu .logo { filter: drop-shadow(0 10px 18px rgb(244 176 62 / 0.3)); }
 
 /* The menu fades up in order when it opens. */
 .menu > * { animation: rise 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -92,13 +104,11 @@ h2, .player-name, .about .signature { font-weight: 700; }
 .menu > :nth-child(5) { animation-delay: 240ms; }
 .menu > :nth-child(6) { animation-delay: 300ms; }
 .menu > :nth-child(n + 7) { animation-delay: 360ms; }
-.menu > .logo { animation: rise 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both, float 4s ease-in-out 500ms infinite; }
 
-@keyframes float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
 @keyframes rise { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .menu > *, .menu .logo { animation: none; }
+  .menu > *, .glide { animation: none; }
   .btn { transition: none; }
 }
 
@@ -123,14 +133,18 @@ h2, .player-name, .about .signature { font-weight: 700; }
 
 svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-.player { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.5rem; border-radius: 0.5rem; color: var(--muted); }
+.player { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.5rem; border-radius: 0.5rem; color: var(--muted); }
 .player.active { background: var(--panel); color: var(--text); }
 .player-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 2px solid var(--muted); }
 .player.active .player-dot { background: var(--accent); border-color: var(--accent); }
-.player-name { font-size: 1.3rem; line-height: 1; }
-.player-turn { margin-left: auto; color: var(--accent); font-size: 1.1rem; }
+.player-name { font-size: 1.35rem; line-height: 1.2; }
+.player-turn { margin-left: auto; color: var(--accent); font-size: 0.9rem; font-weight: 600; }
 
+.board-wrap { position: relative; }
 .board {
+  position: relative;
+  touch-action: none; /* a finger drags a piece instead of scrolling */
+  user-select: none;
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   aspect-ratio: 1;
@@ -143,32 +157,58 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 /* Two of the site's teals, so gold and diamond pieces both stand out. */
 .square.light { background: #5E9399; }
 .square.dark { background: #0E5C6A; }
-.square.last { box-shadow: inset 0 0 0 100vmax rgb(244 176 62 / 0.35); }
-.square.selected { box-shadow: inset 0 0 0 0.3rem var(--accent), inset 0 0 0 100vmax rgb(244 176 62 / 0.25); }
+.square.last { box-shadow: inset 0 0 0 100vmax rgb(244 176 62 / 0.32); }
+.square.selected { box-shadow: inset 0 0 0 100vmax rgb(244 176 62 / 0.5); }
+/* A king in check glows red from underneath. */
+.square.check { background-image: radial-gradient(circle, rgb(255 70 70 / 0.95) 0%, rgb(230 40 40 / 0.55) 40%, transparent 72%); }
 .square:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 1; }
 .square:disabled { cursor: default; }
 
-.piece { position: absolute; inset: 4%; width: 92%; height: 92%; pointer-events: none; }
+/* Pieces sit in a wrapper the size of the square, so a slide of 100% moves
+   exactly one square. */
+.piece-wrap { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.piece { position: absolute; inset: 6%; width: 88%; height: 88%; }
+.glide { z-index: 2; animation: glide 160ms cubic-bezier(0.2, 0.8, 0.2, 1); will-change: transform; }
+@keyframes glide { from { transform: translate3d(var(--dx), var(--dy), 0); } to { transform: translate3d(0, 0, 0); } }
 
-.coord { position: absolute; font-size: clamp(0.75rem, 2vw, 1rem); font-weight: 700; line-height: 1; pointer-events: none; }
+/* Where the selected piece can go: a dot on an empty square, a ring
+   around a piece it can take. */
+.hint { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.hint::after { content: ""; position: absolute; inset: 36%; border-radius: 50%; background: rgb(6 50 60 / 0.45); }
+.hint.capture::after { inset: 4%; background: transparent; box-shadow: inset 0 0 0 0.3rem rgb(6 50 60 / 0.5); }
+.square:hover .hint::after { background: rgb(244 176 62 / 0.75); }
+.square:hover .hint.capture::after { background: transparent; box-shadow: inset 0 0 0 0.3rem rgb(244 176 62 / 0.85); }
+
+/* The piece under the pointer while dragging. */
+.drag-ghost { position: absolute; top: 0; left: 0; z-index: 10; width: 12.5%; aspect-ratio: 1; pointer-events: none; will-change: transform; }
+.drag-ghost .piece { inset: 0; width: 100%; height: 100%; transform: scale(1.12); filter: drop-shadow(0 6px 6px rgb(0 0 0 / 0.35)); }
+.board.dragging, .board.dragging .square { cursor: grabbing; }
+
+.coord { position: absolute; font-size: clamp(0.6rem, 1.6vw, 0.8rem); font-weight: 700; line-height: 1; pointer-events: none; }
 .coord.rank { top: 0.2rem; left: 0.25rem; }
 .coord.file { right: 0.25rem; bottom: 0.2rem; }
 .light .coord { color: #0E5C6A; }
 .dark .coord { color: #B7C9C3; }
 
-.status { margin: 0.25rem 0 0; font-size: 1.15rem; font-weight: 700; text-align: center; }
+.status { margin: 0.25rem 0 0; font-size: 1.1rem; font-weight: 700; text-align: center; }
 /* The player bars already say whose turn it is; the status shows for game over. */
 .status.quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.message { min-height: 1.5rem; margin: 0; color: var(--accent); text-align: center; }
+.message { min-height: 0; margin: 0; color: var(--accent); text-align: center; }
 
-.actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+/* Game actions: one slim row. New game is the gold button, the others are
+   cream outlines, like the buttons on my website. */
+.actions { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 0.5rem; }
 .actions button {
-  display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
-  min-height: 3.5rem; padding: 0.4rem; border: 0; border-radius: 0.5rem;
-  background: var(--panel); color: var(--text); font: inherit; font-size: 1.25rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+  min-height: 2.75rem; padding: 0.4rem 0.6rem; border: 2px solid rgb(241 236 223 / 0.55); border-radius: 10px;
+  background: transparent; color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
+  transition: background-color 150ms, color 150ms, border-color 150ms;
 }
-.actions button:hover, .actions button:focus-visible { color: var(--accent); }
-.actions button:disabled { opacity: 0.4; cursor: default; }
+.actions svg[viewBox] { width: 1.15rem; height: 1.15rem; }
+.actions button:hover, .actions button:focus-visible { border-color: var(--text); background: var(--text); color: #06323C; }
+.actions .action-new { border-color: var(--accent); background: var(--accent); color: #06323C; }
+.actions .action-new:hover, .actions .action-new:focus-visible { border-color: #F7C462; background: #F7C462; }
+.actions button:disabled { opacity: 0.35; cursor: default; background: transparent; color: var(--text); border-color: rgb(241 236 223 / 0.55); }
 
 /* Wide screens: the board as tall as the window, controls in a side panel. */
 @media (min-width: 900px) {
@@ -186,7 +226,6 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
   .game-bar { grid-column: 2; grid-row: 1; }
   /* The side panel is as tall as the board; the chat takes what is left. */
   .side { grid-column: 2; grid-row: 2; height: calc(var(--board) + 1rem); min-height: 0; }
-  .actions button { min-height: 3.25rem; }
 }
 
 @media (max-width: 600px) {
@@ -194,12 +233,6 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
   .game-bar, .player, .actions, .panel { margin-inline: 0.5rem; }
   .board { border-radius: 0; }
 }
-
-/* Bot level: three toggle buttons. */
-.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; padding: 0.25rem; border-radius: 0.5rem; background: var(--panel); }
-.levels button { min-height: 2.75rem; border: 0; border-radius: 0.35rem; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
-.levels button[aria-pressed="true"] { background: var(--accent); color: var(--bg); font-weight: 700; }
-@media (max-width: 600px) { .levels { margin-inline: 0.5rem; } }
 
 /* About Us: one readable column, signed at the end. */
 .about { width: min(100%, 40rem); margin-inline: auto; padding: 1.5rem 1rem 3rem; line-height: 1.6; }
@@ -214,7 +247,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 
 /* Moves and chat: two panels in the side column. */
 .panel { display: flex; flex-direction: column; min-height: 0; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: var(--panel); }
-.panel-title { margin: 0 0 0.25rem; color: var(--accent); font-size: 1.3rem; }
+.panel-title { margin: 0 0 0.25rem; color: var(--accent); font-size: 1.35rem; }
 .panel-empty { margin: 0; color: var(--muted); }
 
 /* On phones the moves run in one line that scrolls sideways. */
@@ -245,4 +278,32 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
   .moves li { display: grid; grid-template-columns: 2.25rem 1fr 1fr; }
   .chat { flex: 1 1 0; }
   .chat-feed { max-height: none; }
+}
+
+/* The New game panel, over a dimmed screen. */
+.dialog-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 1rem; background: rgb(3 30 36 / 0.7); animation: fade 150ms ease-out; }
+.dialog { width: min(100%, 24rem); padding: 1.25rem 1.25rem 1.5rem; border: 1px solid #22606C; border-radius: 14px; background: var(--panel); box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.45); animation: pop 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.dialog h2 { margin: 0 0 0.5rem; color: var(--accent); font-size: 2.2rem; text-align: center; }
+.dialog-label { margin: 1rem 0 0.4rem; color: var(--muted); font-size: 0.9rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.dialog-text { margin: 0.5rem 0; color: var(--muted); text-align: center; }
+.dialog-warn { margin: 0 0 0.5rem; color: var(--accent); text-align: center; }
+.segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; padding: 0.25rem; border-radius: 10px; background: #06323C; }
+.segmented button { min-height: 2.5rem; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; transition: background-color 150ms, color 150ms; }
+.segmented button:hover { color: var(--text); }
+.segmented button[aria-pressed="true"] { background: var(--accent); color: #06323C; font-weight: 700; }
+.dialog-actions { display: flex; gap: 0.75rem; margin-top: 1.5rem; }
+.dialog-actions .btn { flex: 1; }
+.btn-gold { border-color: var(--accent); background: var(--accent); color: #06323C; }
+.btn-gold:hover, .btn-gold:focus-visible { border-color: #F7C462; background: #F7C462; color: #06323C; }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: scale(0.96) translateY(8px); } }
+
+/* Promotion: the four pieces over the board. */
+.promotion { position: absolute; inset: 0; z-index: 15; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 0.5rem; padding: 1rem; background: rgb(3 30 36 / 0.65); }
+.promotion button { position: relative; width: 18%; aspect-ratio: 1; border: 2px solid var(--accent); border-radius: 12px; background: var(--panel); cursor: pointer; }
+.promotion button:hover { background: #0E5C6A; }
+.promotion .promotion-cancel { width: auto; aspect-ratio: auto; flex-basis: 100%; max-width: 10rem; padding: 0.4rem; border-color: var(--text); color: var(--text); font: inherit; font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-backdrop, .dialog { animation: none; }
 }

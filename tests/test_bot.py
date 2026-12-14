@@ -90,3 +90,31 @@ def test_move_reports_the_result():
     response = client.post("/move", json={"fen": MATE_IN_ONE, "move": "h5f7"})
     assert response.json()["san"] == "Qxf7#"
     assert response.json()["result"] == {"winner": "white", "reason": "checkmate"}
+
+
+def test_bot_plays_your_move_then_answers(signed_in):
+    response = client.post(
+        "/bot/move", json={"fen": START_FEN, "move": "e2e4", "level": 1}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["played"] == {"move": "e2e4", "san": "e4"}
+    board = chess.Board(START_FEN)
+    board.push_uci("e2e4")
+    assert chess.Move.from_uci(body["move"]) in board.legal_moves
+    assert chess.Board(body["fen"]).turn == chess.WHITE
+
+
+def test_bot_refuses_your_illegal_move(signed_in):
+    response = client.post("/bot/move", json={"fen": START_FEN, "move": "e2e5"})
+    assert response.status_code == 400
+    assert response.json() == {"detail": "illegal move"}
+
+
+def test_bot_has_no_answer_when_your_move_ends_the_game(signed_in):
+    # White to play Qxf7#: Black (the bot) is mated and does not move.
+    response = client.post("/bot/move", json={"fen": MATE_IN_ONE, "move": "h5f7"})
+    body = response.json()
+    assert body["played"] == {"move": "h5f7", "san": "Qxf7#"}
+    assert body["move"] is None
+    assert body["result"] == {"winner": "white", "reason": "checkmate"}

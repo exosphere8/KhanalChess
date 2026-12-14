@@ -8,7 +8,16 @@ export type MoveResult =
   | { valid: true; san: string; fen: string; game_over: boolean; result: Result | null }
   | { valid: false; error: string };
 
-export type BotResult = { move: string; san: string; fen: string; game_over: boolean; result: Result | null };
+// The bot's answer. played is the player's move when one was sent; move is
+// null when that move ended the game.
+export type BotResult = {
+  played: { move: string; san: string } | null;
+  move: string | null;
+  san: string | null;
+  fen: string;
+  game_over: boolean;
+  result: Result | null;
+};
 
 export type User = { id: number; display_name: string };
 
@@ -33,9 +42,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const postMove = (fen: string, move: string) =>
   call<MoveResult>("/move", { method: "POST", body: JSON.stringify({ fen, move }) });
 
-// Asks the bot for its reply (signed-in players only).
-export const postBotMove = (fen: string, level: number) =>
-  call<BotResult>("/bot/move", { method: "POST", body: JSON.stringify({ fen, level }) });
+// Sends the player's move (if any) and gets the bot's reply in one request.
+export const postBotMove = (fen: string, level: number, move?: string) =>
+  call<BotResult>("/bot/move", { method: "POST", body: JSON.stringify({ fen, level, move }) });
 
 // The signed-in player, or null when nobody is signed in.
 export async function getMe(): Promise<User | null> {

@@ -32,6 +32,9 @@ class MoveRequest(BaseModel):
 
 class BotRequest(BaseModel):
     fen: str = Field(max_length=100)
+    # The player's move, played before the bot answers, so one request
+    # does both. Leave it out to have the bot move first.
+    move: str | None = Field(default=None, max_length=5)
     level: int = Field(default=2, ge=1, le=3)
 
 
@@ -81,10 +84,37 @@ def bot_move(body: BotRequest, request: Request):
         raise HTTPException(status_code=400, detail="invalid position")
     if board.is_game_over():
         raise HTTPException(status_code=400, detail="the game is over")
-    move = choose_move(body.fen, body.level)
-    san = board.san(move)
-    board.push(move)
-    return {"move": move.uci(), "san": san, "fen": board.fen(), **game_state(board)}
+
+    played = None
+    if body.move is not None:
+        try:
+            move = chess.Move.from_uci(body.move)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="invalid move format") from None
+        if move not in board.legal_moves:
+            raise HTTPException(status_code=400, detail="illegal move")
+        played = {"move": move.uci(), "san": board.san(move)}
+        board.push(move)
+        if board.is_game_over():
+            # The player's move ended the game: the bot has nothing to play.
+            return {
+                "played": played,
+                "move": None,
+                "san": None,
+                "fen": board.fen(),
+                **game_state(board),
+            }
+
+    reply = choose_move(board.fen(), body.level)
+    san = board.san(reply)
+    board.push(reply)
+    return {
+        "played": played,
+        "move": reply.uci(),
+        "san": san,
+        "fen": board.fen(),
+        **game_state(board),
+    }
 
 
 @app.get("/me")
