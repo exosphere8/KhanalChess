@@ -13,13 +13,24 @@ type Props = {
   inProgress: boolean;
   // False on the first panel of a visit: there is no game to go back to.
   canCancel: boolean;
+  // Games against KhanalBot are rated, so leaving one counts as a loss.
+  rated?: boolean;
   onStart: (level: number, side: SideChoice) => void;
   onCancel: () => void;
 };
 
 // The panel before every game: against the bot, pick the level and your
 // colour; against a friend, just confirm.
-export default function NewGame({ mode, level, side, inProgress, canCancel, onStart, onCancel }: Props) {
+export default function NewGame({
+  mode,
+  level,
+  side,
+  inProgress,
+  canCancel,
+  rated = false,
+  onStart,
+  onCancel,
+}: Props) {
   const [chosenLevel, setChosenLevel] = useState(level);
   const [chosenSide, setChosenSide] = useState(side);
 
@@ -36,7 +47,13 @@ export default function NewGame({ mode, level, side, inProgress, canCancel, onSt
     <div className="dialog-backdrop">
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="new-game-title">
         <h2 id="new-game-title">New game</h2>
-        {inProgress && <p className="dialog-warn">This ends the game you are playing.</p>}
+        {inProgress && (
+          <p className="dialog-warn">
+            {rated
+              ? "This resigns the game you are playing: it counts as a loss."
+              : "This ends the game you are playing."}
+          </p>
+        )}
 
         {mode === "bot" ? (
           <>
@@ -66,6 +83,9 @@ export default function NewGame({ mode, level, side, inProgress, canCancel, onSt
                 </button>
               ))}
             </div>
+            <p className="dialog-text">
+              Rated: KhanalBot plays at 800, 1200 or 1600, and every result moves your rating.
+            </p>
           </>
         ) : (
           <p className="dialog-text">Two players, one device. White moves first.</p>

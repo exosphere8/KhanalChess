@@ -1,6 +1,7 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { callsTo, fakeServer } from "./fakeServer";
 
 function signedIn(user: object | null) {
   const fetchMock = vi.fn().mockResolvedValue(
@@ -23,6 +24,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   window.location.hash = "";
+  localStorage.clear();
 });
 
 describe("App when signed out", () => {
@@ -56,32 +58,158 @@ describe("App when signed out", () => {
 });
 
 describe("App when signed in", () => {
-  it("welcomes the player and offers both games", async () => {
-    const fetchMock = signedIn({ id: 5, display_name: "Night Pool" });
+  const ME = { id: 5, display_name: "Night Pool" };
+  const player = (over: object = {}) => ({
+    id: 5,
+    display_name: "Night Pool",
+    rating: 1216,
+    wins: 3,
+    losses: 1,
+    draws: 0,
+    friend_status: "self",
+    ...over,
+  });
+  const signedInServer = (routes: Parameters<typeof fakeServer>[0] = {}) =>
+    fakeServer({ "GET /me": { body: ME }, "GET /users/5": { body: player() }, ...routes });
+
+  it("shows your profile card and offers the games, friends and leaderboard", async () => {
+    const fetchMock = signedInServer();
     render(<App />);
-    expect(await screen.findByText("Welcome, Night Pool")).toBeTruthy();
+    const card = await screen.findByRole("link", { name: "Your profile: Night Pool" });
+    expect(card.getAttribute("href")).toBe("#profile");
+    await within(card).findByText("Rating 1216 · 3W 1L 0D");
     expect(screen.getByRole("link", { name: "Play" }).getAttribute("href")).toBe("#play");
     expect(screen.getByRole("link", { name: "Play a friend on this device" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Friends" }).getAttribute("href")).toBe("#friends");
+    expect(screen.getByRole("link", { name: "Leaderboard" }).getAttribute("href")).toBe("#leaderboard");
     expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:8000/me");
   });
 
   it("opens the bot game from PLAY and goes back to the menu", async () => {
-    signedIn({ id: 5, display_name: "Night Pool" });
+    signedInServer({ "GET /games/current": { body: { game: null } } });
     render(<App />);
-    await screen.findByText("Welcome, Night Pool");
+    await screen.findByRole("link", { name: "Your profile: Night Pool" });
     await go("#play");
     expect(screen.getByRole("grid", { name: "Chess board" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Bot level" })).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Bot level" })).toBeTruthy();
     await go("");
     expect(screen.getByRole("link", { name: "Play" })).toBeTruthy();
   });
 
   it("signs out", async () => {
-    const fetchMock = signedIn({ id: 5, display_name: "Night Pool" });
+    const fetchMock = signedInServer({ "POST /logout": { status: 204 } });
     render(<App />);
-    await screen.findByText("Welcome, Night Pool");
+    await screen.findByRole("link", { name: "Your profile: Night Pool" });
     await act(async () => screen.getByRole("button", { name: "Sign out" }).click());
     expect(await screen.findByRole("link", { name: "Sign in to play" })).toBeTruthy();
-    expect(fetchMock.mock.calls[1][0]).toBe("http://localhost:8000/logout");
+    expect(callsTo(fetchMock, "POST", "/logout")).toHaveLength(1);
+  });
+
+  it("shows your profile with your record and friend code", async () => {
+    signedInServer();
+    window.location.hash = "#profile";
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Your profile" })).toBeTruthy();
+    expect(await screen.findByText("1216")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "QR code for http://localhost:3000/#player/5" })).toBeTruthy();
+  });
+
+  it("changes your name", async () => {
+    const fetchMock = signedInServer({
+      "PATCH /me": { body: { id: 5, display_name: "Knight Pool" } },
+    });
+    window.location.hash = "#profile";
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change name" }));
+    fireEvent.change(screen.getByLabelText("Your name on KhanalChess"), { target: { value: "Knight Pool" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("heading", { name: "Knight Pool" })).toBeTruthy();
+    expect(callsTo(fetchMock, "PATCH", "/me")).toEqual([{ display_name: "Knight Pool" }]);
+  });
+
+  it("opens another player's page and sends a friend request", async () => {
+    const fetchMock = signedInServer({
+      "GET /users/9": { body: player({ id: 9, display_name: "Ann Example", friend_status: "none" }) },
+      "POST /friends/requests": { body: { friend_status: "outgoing" } },
+    });
+    window.location.hash = "#player/9";
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add Ann Example as a friend" }));
+    expect(await screen.findByText("Request sent")).toBeTruthy();
+    expect(callsTo(fetchMock, "POST", "/friends/requests")).toEqual([{ user_id: 9 }]);
+  });
+
+  it("lists friends and answers requests", async () => {
+    const fetchMock = signedInServer({
+      "GET /friends": {
+        body: {
+          friends: [{ id: 7, display_name: "Bob Friend", rating: 1300 }],
+          incoming: [{ id: 8, display_name: "Cid Asker", rating: 1100 }],
+          outgoing: [],
+        },
+      },
+      "POST /friends/requests/8/accept": { status: 204 },
+    });
+    window.location.hash = "#friends";
+    render(<App />);
+    expect(await screen.findByRole("link", { name: "Bob Friend" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Requests (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Accept Cid Asker's request" }));
+    await waitFor(() => expect(callsTo(fetchMock, "POST", "/friends/requests/8/accept")).toHaveLength(1));
+  });
+
+  it("finds players by name", async () => {
+    signedInServer({
+      "GET /friends": { body: { friends: [], incoming: [], outgoing: [] } },
+      "GET /users/search?q=ann": {
+        body: { players: [player({ id: 9, display_name: "Ann Example", friend_status: "none" })] },
+      },
+    });
+    window.location.hash = "#friends";
+    render(<App />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Find players" }));
+    fireEvent.change(screen.getByPlaceholderText("Search players by name"), { target: { value: "ann" } });
+    expect(await screen.findByRole("link", { name: "Ann Example" })).toBeTruthy();
+  });
+
+  it("ranks players on the leaderboard and keeps your place", async () => {
+    signedInServer({
+      "GET /leaderboard": {
+        body: {
+          players: [{ rank: 1, ...player({ id: 9, display_name: "Ann Example", rating: 1500, friend_status: "friends" }) }],
+          me: { rank: 140, ...player() },
+        },
+      },
+    });
+    window.location.hash = "#leaderboard";
+    render(<App />);
+    const rows = await screen.findAllByRole("listitem");
+    expect(rows[0].textContent).toContain("1");
+    expect(rows[0].textContent).toContain("Ann Example");
+    expect(rows.at(-1)?.textContent).toContain("140");
+    expect(rows.at(-1)?.className).toContain("mine");
+  });
+});
+
+describe("A player link before sign-in", () => {
+  it("is kept and opened after signing in", async () => {
+    signedIn(null);
+    window.location.hash = "#player/9";
+    const first = render(<App />);
+    expect(await screen.findByText("Sign in to see this player and add them as a friend.")).toBeTruthy();
+    expect(localStorage.getItem("kc-after-sign-in")).toBe("#player/9");
+    first.unmount();
+
+    // Google sends you back to the site's front page.
+    window.location.hash = "";
+    fakeServer({
+      "GET /me": { body: { id: 5, display_name: "Night Pool" } },
+      "GET /users/9": {
+        body: { id: 9, display_name: "Ann Example", rating: 1200, wins: 0, losses: 0, draws: 0, friend_status: "none" },
+      },
+    });
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Ann Example" })).toBeTruthy();
+    expect(localStorage.getItem("kc-after-sign-in")).toBeNull();
   });
 });

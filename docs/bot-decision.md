@@ -48,6 +48,9 @@ Option 3, behind sign-in:
    is one request instead of two. The answer names the player's move
    (played) and has no bot move when the player's move ended the game.
    Without a move, the bot moves first, for players who choose Black.
+11. Updated 2026-12-14: superseded by docs/players-decision.md. Bot games
+   are now rated and kept on the server, and POST /bot/move is replaced
+   by the /games routes. The bot itself is unchanged.
 
 ## Reasons
 

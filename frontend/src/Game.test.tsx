@@ -1,5 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ServerGame } from "./api";
+import { callsTo, fakeServer } from "./fakeServer";
 import { START_FEN } from "./fen";
 import Game from "./Game";
 
@@ -128,72 +130,143 @@ describe("Game between two people", () => {
 });
 
 describe("Game against the bot", () => {
-  function botGame(first = { move: "e7e5", san: "e5", fen: AFTER_E5 }) {
-    const fetchMock = vi.fn().mockResolvedValue(
-      reply({ played: { move: "e2e4", san: "e4" }, ...first, game_over: false, result: null }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    render(<Game mode="bot" playerName="Night Pool" />);
-    return fetchMock;
-  }
-
-  it("opens the New game panel first", () => {
-    botGame();
-    const panel = screen.getByRole("dialog", { name: "New game" });
-    expect(within(panel).getByRole("link", { name: "Back to menu" })).toBeTruthy();
+  const game = (over: Partial<ServerGame> = {}): ServerGame => ({
+    id: 1,
+    level: 2,
+    color: "white",
+    moves: [],
+    status: "playing",
+    reason: null,
+    rating_change: null,
+    fen: START_FEN,
+    rating: 1200,
+    ...over,
   });
 
-  it("sends your move and gets the bot's reply in one request", async () => {
-    const fetchMock = botGame();
+  it("opens the New game panel when there is no game to carry on", async () => {
+    fakeServer({ "GET /games/current": { body: { game: null } } });
+    render(<Game mode="bot" playerName="Night Pool" />);
+    const panel = await screen.findByRole("dialog", { name: "New game" });
+    expect(within(panel).getByRole("link", { name: "Back to menu" })).toBeTruthy();
+    expect(within(panel).getByText(/Rated/)).toBeTruthy();
+  });
+
+  it("carries on with an unfinished game", async () => {
+    fakeServer({ "GET /games/current": { body: { game: game({ moves: ["e2e4", "e7e5"] }) } } });
+    render(<Game mode="bot" playerName="Night Pool" />);
+    await waitFor(() => expect(square("e5").getAttribute("aria-label")).toBe("e5, black pawn"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("region", { name: "Moves" }).textContent).toBe("Moves1.e4e5");
+  });
+
+  it("starts a rated game and gets the bot's reply to your move", async () => {
+    const fetchMock = fakeServer({
+      "GET /games/current": { body: { game: null } },
+      "POST /games": { status: 201, body: game({ level: 3 }) },
+      "POST /games/1/moves": {
+        body: { game: game({ level: 3, moves: ["e2e4", "e7e5"], fen: AFTER_E5 }), reply: "e7e5" },
+      },
+    });
+    render(<Game mode="bot" playerName="Night Pool" />);
+    await screen.findByRole("dialog", { name: "New game" });
     fireEvent.click(screen.getByRole("button", { name: "Hard" }));
     fireEvent.click(screen.getByRole("button", { name: "Start game" }));
-    expect(screen.getByText("KhanalBot · Hard")).toBeTruthy();
+    await screen.findByText("KhanalBot · Hard");
+    expect(callsTo(fetchMock, "POST", "/games")).toEqual([{ level: 3, side: "white" }]);
+
     click("e2");
     click("e4");
-
     await waitFor(() => expect(square("e5").getAttribute("aria-label")).toBe("e5, black pawn"));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("http://localhost:8000/bot/move");
-    expect(init.credentials).toBe("include");
-    expect(JSON.parse(init.body)).toEqual({ fen: START_FEN, level: 3, move: "e2e4" });
+    expect(callsTo(fetchMock, "POST", "/games/1/moves")).toEqual([{ move: "e2e4" }]);
+    expect(fetchMock.mock.calls.every(([, init]) => init?.credentials === "include")).toBe(true);
     expect(screen.getByRole("region", { name: "Moves" }).textContent).toBe("Moves1.e4e5");
   });
 
   it("lets the bot open when you play Black", async () => {
-    const fetchMock = botGame({ move: "e2e4", san: "e4", fen: AFTER_E4 });
+    fakeServer({
+      "GET /games/current": { body: { game: null } },
+      "POST /games": { status: 201, body: game({ color: "black", moves: ["e2e4"], fen: AFTER_E4 }) },
+    });
+    render(<Game mode="bot" playerName="Night Pool" />);
+    await screen.findByRole("dialog", { name: "New game" });
     fireEvent.click(screen.getByRole("button", { name: "Black" }));
     fireEvent.click(screen.getByRole("button", { name: "Start game" }));
     await waitFor(() => expect(square("e4").getAttribute("aria-label")).toBe("e4, white pawn"));
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ fen: START_FEN, level: 2 });
     // Black at the bottom: the first square drawn is h1.
     expect(document.querySelector(".square")?.getAttribute("aria-label")).toBe("h1, white rook");
   });
 
-  it("undoes the bot's reply and your move together", async () => {
-    botGame();
-    fireEvent.click(screen.getByRole("button", { name: "Start game" }));
-    click("e2");
-    click("e4");
+  it("shows the result and your new rating when the game ends", async () => {
+    // 1. f3 e5, and 2. g4 lets the bot mate with Qh4#.
+    fakeServer({
+      "GET /games/current": { body: { game: game({ moves: ["f2f3", "e7e5"] }) } },
+      "POST /games/1/moves": {
+        body: {
+          game: game({
+            moves: ["f2f3", "e7e5", "g2g4", "d8h4"],
+            status: "lost",
+            reason: "checkmate",
+            rating: 1184,
+            rating_change: -16,
+          }),
+          reply: "d8h4",
+        },
+      },
+    });
+    render(<Game mode="bot" playerName="Night Pool" />);
     await waitFor(() => expect(square("e5").getAttribute("aria-label")).toBe("e5, black pawn"));
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(square("e2").getAttribute("aria-label")).toBe("e2, white pawn");
-    expect(square("e7").getAttribute("aria-label")).toBe("e7, black pawn");
+    click("g2");
+    click("g4");
+    await screen.findByText("Checkmate: KhanalBot wins");
+    expect(screen.getByText("Rating 1184 (-16)")).toBeTruthy();
+  });
+
+  it("asks before resigning, and has no undo", async () => {
+    const fetchMock = fakeServer({
+      "GET /games/current": { body: { game: game() } },
+      "POST /games/1/resign": {
+        body: game({ status: "lost", reason: "resignation", rating: 1184, rating_change: -16 }),
+      },
+    });
+    render(<Game mode="bot" playerName="Night Pool" />);
+    const resign = await screen.findByRole("button", { name: "Resign" });
+    await waitFor(() => expect((resign as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    fireEvent.click(resign);
+    expect(callsTo(fetchMock, "POST", "/games/1/resign")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Sure?" }));
+    await screen.findByText("Resignation: KhanalBot wins");
+    expect(screen.getByText("Rating 1184 (-16)")).toBeTruthy();
+  });
+
+  it("warns that a new game counts as a loss", async () => {
+    fakeServer({ "GET /games/current": { body: { game: game({ moves: ["e2e4", "e7e5"] }) } } });
+    render(<Game mode="bot" playerName="Night Pool" />);
+    await waitFor(() => expect(square("e5").getAttribute("aria-label")).toBe("e5, black pawn"));
+    await waitFor(() =>
+      expect((screen.getByRole("button", { name: "New game" }) as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "New game" }));
+    expect(screen.getByText(/counts as a loss/)).toBeTruthy();
   });
 
   it("greets you and answers your chat messages", async () => {
-    botGame();
-    fireEvent.click(screen.getByRole("button", { name: "Start game" }));
-    expect(document.querySelectorAll(".chat-msg.bot")).toHaveLength(1);
+    fakeServer({ "GET /games/current": { body: { game: game() } } });
+    render(<Game mode="bot" playerName="Night Pool" />);
+    await waitFor(() => expect(document.querySelectorAll(".chat-msg.bot")).toHaveLength(1));
     fireEvent.click(screen.getByRole("button", { name: "GG" }));
     expect(document.querySelector(".chat-msg.you")?.textContent).toBe("Night PoolGG");
     await waitFor(() => expect(document.querySelectorAll(".chat-msg.bot")).toHaveLength(2));
   });
 
-  it("asks you to sign in again when the session has ended", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) }));
+  it("takes your move back and asks you to sign in when the session has ended", async () => {
+    fakeServer({
+      "GET /games/current": { body: { game: game() } },
+      "POST /games/1/moves": { status: 401 },
+    });
     render(<Game mode="bot" playerName="Night Pool" />);
-    fireEvent.click(screen.getByRole("button", { name: "Start game" }));
+    await screen.findByText("KhanalBot · Medium");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("White to move"));
     click("e2");
     click("e4");
     await screen.findByText(/Your sign-in has ended/);
