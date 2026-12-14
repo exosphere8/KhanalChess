@@ -1,63 +1,16 @@
-import os
-from datetime import timedelta
-
 import chess
-import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from backend import live, migrate, online, sessions
+from backend import live, migrate, online
 from backend.main import app
 from backend.session_cookie import COOKIE_NAME
 
-pytestmark = pytest.mark.usefixtures("migrated")
+pytestmark = pytest.mark.usefixtures("migrated", "site")
 
 client = TestClient(app)
-SITE = "http://localhost:5173"
-
-
-@pytest.fixture(scope="module")
-def migrated():
-    """Run the migrations once against a real database."""
-    try:
-        migrate.run()
-    except (KeyError, psycopg.Error) as error:
-        if os.environ.get("CI"):
-            pytest.fail(f"CI must provide a database: {error!r}")
-        pytest.skip(f"no database reachable: {error!r}")
-
-
-@pytest.fixture(autouse=True)
-def site(monkeypatch):
-    monkeypatch.setenv("FRONTEND_URL", SITE)
-
-
-class Player:
-    def __init__(self, user_id, token, name):
-        self.id, self.token, self.name = user_id, token, name
-        self.cookie = {"Cookie": f"{COOKIE_NAME}={token}"}
-        self.headers = {**self.cookie, "Origin": SITE}
-
-    def socket(self):
-        return client.websocket_connect("/ws", headers=self.headers)
-
-
-@pytest.fixture
-def make_player():
-    made = []
-
-    def make(name="Online test"):
-        with migrate.connect() as conn:
-            user_id = conn.execute(
-                "INSERT INTO users (display_name) VALUES (%s) RETURNING id", (name,)
-            ).fetchone()[0]
-        made.append(user_id)
-        return Player(user_id, sessions.create(user_id, timedelta(hours=1)), name)
-
-    yield make
-    with migrate.connect() as conn:
-        conn.execute("DELETE FROM users WHERE id = ANY(%s)", (made,))
+SITE = "http://localhost:5173"  # the same as in conftest.py
 
 
 def befriend(a, b):
@@ -729,3 +682,68 @@ def test_home_lists_your_latest_games(game):
     theirs = client.get("/me/home", headers=black.headers).json()
     assert theirs["games"][0]["result"] == "lost"
     assert client.get("/me/home").status_code == 401
+
+
+# ------------------------------------------------------------ deleting an account
+
+
+def test_deleting_needs_the_word_delete(make_player):
+    me = make_player("Keeps account")
+    for body in ({}, {"confirm": "yes"}, {"confirm": "delete"}):
+        answer = client.request("DELETE", "/me", json=body, headers=me.headers)
+        assert answer.status_code in (400, 422)
+    assert client.get("/me", headers=me.cookie).status_code == 200
+    assert (
+        client.request("DELETE", "/me", json={"confirm": "DELETE"}).status_code == 401
+    )
+
+
+def test_deleting_an_account_removes_it_and_signs_out(make_player):
+    me, friend = make_player("Leaving soon"), make_player("Stays here")
+    befriend(me, friend)
+    from backend import games
+
+    games.start(me.id, 1, "white")
+    answer = client.request(
+        "DELETE", "/me", json={"confirm": "DELETE"}, headers=me.headers
+    )
+    assert answer.status_code == 204
+    assert COOKIE_NAME in answer.headers.get("set-cookie", "")
+    assert client.get("/me", headers=me.cookie).status_code == 401
+    with migrate.connect() as conn:
+        left = conn.execute(
+            "SELECT (SELECT count(*) FROM users WHERE id = %(id)s)"
+            " + (SELECT count(*) FROM sessions WHERE user_id = %(id)s)"
+            " + (SELECT count(*) FROM games WHERE player_id = %(id)s)"
+            " + (SELECT count(*) FROM friendships"
+            "    WHERE %(id)s IN (requester_id, addressee_id))",
+            {"id": me.id},
+        ).fetchone()[0]
+    assert left == 0
+
+
+def test_deleting_resigns_live_games_and_keeps_them_for_the_other_player(game):
+    white, black, started = game
+    before = rating(black)
+    with black.socket() as ws:
+        receive(ws, "hello")
+        answer = client.request(
+            "DELETE", "/me", json={"confirm": "DELETE"}, headers=white.headers
+        )
+        assert answer.status_code == 204
+        sent = receive(ws, "game")["game"]
+    assert (sent["winner"], sent["reason"]) == ("black", "resignation")
+    assert sent["white"] == {
+        "id": None,
+        "display_name": "Deleted player",
+        "rating": None,
+    }
+    assert rating(black) > before
+    kept = online.get_game(black.id, started["id"])
+    assert kept["status"] == "finished"
+    history = client.get("/me/home", headers=black.cookie).json()["games"]
+    assert history[0]["opponent"]["display_name"] == "Deleted player"
+    answer = client.post(
+        f"/online-games/{started['id']}/rematch", headers=black.headers
+    )
+    assert answer.status_code == 410

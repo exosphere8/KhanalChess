@@ -314,6 +314,15 @@ class Hub:
             for key in [k for k in self.away if k[0] == game_id]:
                 del self.away[key]
 
+    async def close_user(self, user_id: int) -> None:
+        """A deleted account's sockets close at once."""
+        for client in list(self.clients.get(user_id, ())):
+            self.unseek(client)
+            try:
+                await client.socket.close(code=1008)
+            except Exception:  # noqa: BLE001
+                pass
+
     async def close_session(self, token: str) -> None:
         """Signing out closes that browser's sockets."""
         for user_clients in list(self.clients.values()):

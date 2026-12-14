@@ -1,13 +1,26 @@
 import os
 import secrets
+import time
 from typing import Literal
 
+import chess
 from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from backend import friends, games, google_auth, live, online, players, sessions, users
+from backend import (
+    bot,
+    friends,
+    games,
+    google_auth,
+    live,
+    online,
+    players,
+    puzzles,
+    sessions,
+    users,
+)
 from backend.db import db_available
 from backend.game import validate_move
 from backend.session_cookie import (
@@ -58,6 +71,15 @@ class GameMoveRequest(BaseModel):
     move: str = Field(max_length=5)
 
 
+class AnalyseRequest(BaseModel):
+    fen: str = Field(max_length=100)
+
+
+class PuzzleResultRequest(BaseModel):
+    solved: bool
+    hinted: bool = False
+
+
 class FriendRequest(BaseModel):
     user_id: int
 
@@ -68,6 +90,11 @@ class ChallengeRequest(BaseModel):
     color: Literal["white", "black", "random"] = "random"
     # A time control such as "5+3" (backend/online.py CLOCKS), or none.
     clock: Literal["3+2", "5+3", "10+0", "15+10"] | None = None
+
+
+class DeleteAccountRequest(BaseModel):
+    # The word DELETE, typed by the player, so no stray request can do it.
+    confirm: str = Field(max_length=20)
 
 
 class RenameRequest(BaseModel):
@@ -133,6 +160,22 @@ def rename_me(body: RenameRequest, request: Request):
     return {"id": user["id"], "display_name": name}
 
 
+@app.delete("/me", status_code=204)
+async def delete_me(body: DeleteAccountRequest, request: Request):
+    """Delete your account and everything kept about you, for good."""
+    user = signed_in_user(request)
+    if body.confirm != "DELETE":
+        raise HTTPException(status_code=400, detail="type DELETE to confirm")
+    resigned = await run_in_threadpool(users.delete, user["id"])
+    await live.hub.close_user(user["id"])
+    for game in resigned:
+        await live.hub.send_game(game)
+        live.hub.forget_game(game["id"])
+    response = Response(status_code=204)
+    clear_session_cookie(response)
+    return response
+
+
 # Rated games against KhanalBot. Each move asks the bot for its reply,
 # which costs up to 1.5 s of CPU, so only signed-in players can play.
 
@@ -154,6 +197,41 @@ def new_game(body: NewGameRequest, request: Request):
         return games.start(user["id"], body.level, body.side)
     except games.GameError as error:
         raise _game_error(error) from None
+
+
+@app.get("/games/{game_id}")
+def get_game(game_id: int, request: Request):
+    """One of your KhanalBot games, to review move by move."""
+    user = signed_in_user(request)
+    try:
+        return games.get(user["id"], game_id)
+    except games.GameError as error:
+        raise _game_error(error) from None
+
+
+# When each player last asked KhanalBot for a suggestion: one at a time,
+# since each costs up to 1.5 s of CPU.
+_last_suggestion: dict[int, float] = {}
+SUGGEST_GAP = 2.0  # seconds
+
+
+@app.post("/analyse")
+async def analyse(body: AnalyseRequest, request: Request):
+    """KhanalBot's best move in a position, for the analysis board."""
+    user = signed_in_user(request)
+    try:
+        board = chess.Board(body.fen)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="invalid FEN") from None
+    if not board.is_valid():
+        raise HTTPException(status_code=400, detail="impossible position")
+    if board.is_game_over():
+        raise HTTPException(status_code=400, detail="the game is over")
+    now = time.monotonic()
+    if now - _last_suggestion.get(user["id"], 0.0) < SUGGEST_GAP:
+        raise HTTPException(status_code=429, detail="one suggestion at a time")
+    _last_suggestion[user["id"]] = now
+    return await run_in_threadpool(bot.suggest, board.fen())
 
 
 @app.post("/games/{game_id}/moves")
@@ -400,3 +478,46 @@ def online_game(game_id: int, request: Request):
         return online.get_game(user["id"], game_id)
     except online.OnlineError as error:
         raise _online_error(error) from None
+
+
+# Rated puzzles (backend/puzzles.py).
+
+
+def _puzzle_error(error: puzzles.PuzzleError) -> HTTPException:
+    return HTTPException(status_code=error.status, detail=error.detail)
+
+
+@app.get("/puzzles/next")
+def next_puzzle(request: Request):
+    user = signed_in_user(request)
+    try:
+        return puzzles.next_for(user["id"])
+    except puzzles.PuzzleError as error:
+        raise _puzzle_error(error) from None
+
+
+@app.get("/puzzles/daily")
+def daily_puzzle(request: Request):
+    user = signed_in_user(request)
+    try:
+        return puzzles.daily(user["id"])
+    except puzzles.PuzzleError as error:
+        raise _puzzle_error(error) from None
+
+
+@app.get("/puzzles/{puzzle_id}")
+def puzzle(puzzle_id: int, request: Request):
+    user = signed_in_user(request)
+    try:
+        return puzzles.get(user["id"], puzzle_id)
+    except puzzles.PuzzleError as error:
+        raise _puzzle_error(error) from None
+
+
+@app.post("/puzzles/{puzzle_id}/result")
+def puzzle_result(puzzle_id: int, body: PuzzleResultRequest, request: Request):
+    user = signed_in_user(request)
+    try:
+        return puzzles.record(user["id"], puzzle_id, body.solved, body.hinted)
+    except puzzles.PuzzleError as error:
+        raise _puzzle_error(error) from None

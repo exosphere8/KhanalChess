@@ -75,7 +75,10 @@ def _finish(conn, game_id: int, user_id: int, level: int, status: str, reason: s
     )
 
 
-COLUMNS = "id, bot_level, player_color, moves, status, reason, rating_change"
+COLUMNS = (
+    "id, bot_level, player_color, moves, status, reason, rating_change,"
+    " coalesce(finished_at, created_at)"
+)
 
 
 def _load(conn, sql: str, params: tuple) -> dict | None:
@@ -90,6 +93,7 @@ def _load(conn, sql: str, params: tuple) -> dict | None:
         "status": row[4],
         "reason": row[5],
         "rating_change": row[6],
+        "played_at": row[7].isoformat(),
     }
 
 
@@ -106,6 +110,15 @@ def current(user_id: int) -> dict | None:
     with connect() as conn:
         game = _load(conn, "player_id = %s AND status = 'playing'", (user_id,))
         return _view(conn, game, user_id) if game else None
+
+
+def get(user_id: int, game_id: int) -> dict:
+    """One of the player's games, finished or not, to review."""
+    with connect() as conn:
+        game = _load(conn, "id = %s AND player_id = %s", (game_id, user_id))
+        if game is None:
+            raise GameError(404, "no such game")
+        return _view(conn, game, user_id)
 
 
 def start(
