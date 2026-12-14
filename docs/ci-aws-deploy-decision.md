@@ -105,3 +105,13 @@ What CI may run on the server:
 - Render: the deploy hook secret RENDER_DEPLOY_HOOK_URL was deleted on
   Dec 10, so the repository stores no Actions secrets. The API service
   chess-api is suspended; the Render database expires about 28 Dec.
+
+## Update 2026-12-14: migrations on deploy
+
+The server's start script runs the API with RUN_MIGRATIONS=0 (see
+api-runtime-decision.md), so PR #137's new tables (migrations 004 and
+005) were not created by its deploy, and the leaderboard failed. They
+were applied by hand once through SSM. The deploy document now runs
+python -m backend.migrate inside the new API container after the
+restart, so a deploy also applies new migrations. A failed migration
+fails the deploy. This takes effect after terraform apply.
