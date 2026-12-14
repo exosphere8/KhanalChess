@@ -120,7 +120,7 @@ export default function Friends() {
   );
 
   return (
-    <Screen title="Friends">
+    <Screen title="Friends" back={null}>
       <div className="segmented tabs" role="tablist" aria-label="Friends">
         {tabs.map(([value, label]) => (
           <button

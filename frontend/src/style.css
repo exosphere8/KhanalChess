@@ -470,3 +470,104 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 @media (prefers-reduced-motion: reduce) {
   .notice { animation: none; }
 }
+
+/* ------------------------------------------------------------ app menu */
+
+/* Line icons (icons.tsx). */
+.icon { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The tab bar along the bottom once signed in; screens keep clear of it. */
+.with-tabs { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+.tab-bar {
+  position: fixed; inset: auto 0 0; z-index: 30;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  padding: 0.35rem max(0.25rem, calc((100vw - 38rem) / 2)) calc(0.35rem + env(safe-area-inset-bottom));
+  border-top: 1px solid #22606C; background: #06323C;
+}
+.tab {
+  display: flex; flex-direction: column; align-items: center; gap: 0.15rem;
+  padding: 0.35rem 0; border-radius: 10px;
+  color: var(--muted); font-size: 0.8rem; font-weight: 600; text-decoration: none;
+}
+.tab:hover, .tab:focus-visible { color: var(--text); }
+.tab[aria-current="page"] { color: var(--accent); }
+.tab[aria-current="page"] .icon { stroke-width: 2.2; }
+
+/* Home: you on a board-patterned banner, then your numbers and games. */
+.home-banner {
+  padding: 1.25rem; border: 1px solid #22606C; border-radius: 16px;
+  background:
+    linear-gradient(180deg, rgb(9 65 76 / 0.55) 0%, var(--panel) 70%),
+    repeating-conic-gradient(#0F6372 0 25%, #09414C 0 50%) 0 0 / 3.5rem 3.5rem;
+  animation: rise 400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.home-who { display: flex; align-items: center; gap: 1rem; }
+.home-name { min-width: 0; }
+.home-name h1 { margin: 0; overflow: hidden; font-size: 2.1rem; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+.home-edit { color: var(--accent); font-size: 0.95rem; font-weight: 600; }
+.home-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 1.1rem 0; }
+.home-facts dt { color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.home-facts dd { margin: 0; font-size: 1.1rem; font-weight: 700; }
+.home-actions { display: flex; gap: 0.5rem; }
+.home-add { display: flex; flex: 1; align-items: center; justify-content: center; gap: 0.5rem; }
+.home-qr { display: grid; place-items: center; padding-inline: 0.8rem; }
+.home .btn-play { margin: 0; }
+.count { margin-left: 0.4rem; padding: 0.05rem 0.55rem; border-radius: 999px; background: #06323C; color: var(--muted); font-family: "Source Sans 3", sans-serif; font-size: 0.9rem; vertical-align: middle; }
+.history-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.2rem; border-bottom: 1px solid #22606C; }
+.history-row:last-child { border-bottom: 0; }
+.history-kind { display: grid; place-items: center; color: var(--accent); }
+.row-rating { color: var(--muted); font-weight: 400; }
+.result { display: grid; flex: none; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 6px; color: #fff; font-weight: 800; }
+.result-won { background: #3A9E66; }
+.result-lost { background: #C9483F; }
+.result-drawn { background: #5E7F86; }
+.history-change { flex: none; min-width: 2.6rem; color: var(--muted); font-weight: 700; text-align: right; }
+
+/* Play: the clock to play at, Start game, and the other ways to play. */
+.clock-current {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.9rem 1rem;
+  border: 1px solid #22606C; border-radius: 12px; background: var(--panel);
+  color: var(--text); font: inherit; font-size: 1.2rem; font-weight: 700; cursor: pointer;
+}
+.clock-current > span { flex: 1; text-align: center; }
+.clock-current > .icon:first-child { color: var(--accent); }
+.clock-current:disabled { opacity: 0.6; cursor: default; }
+.clock-chevron { color: var(--muted); transition: rotate 200ms; }
+.clock-current[aria-expanded="true"] .clock-chevron { rotate: 180deg; }
+.clock-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-top: 0.5rem; }
+.clock-options button {
+  display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.7rem;
+  border: 2px solid #22606C; border-radius: 10px; background: #06323C;
+  color: var(--text); font: inherit; cursor: pointer;
+}
+.clock-options button strong { font-size: 1.25rem; }
+.clock-options button span { color: var(--muted); font-size: 0.85rem; }
+.clock-options button[aria-pressed="true"] { border-color: var(--accent); }
+.play-menu .btn-play { width: 100%; margin: 0; font-family: "Dancing Script", Georgia, cursive; font-size: 2.4rem; }
+.searching {
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 1rem;
+  border: 2px solid var(--accent); border-radius: 12px; background: rgb(244 176 62 / 0.1); font-weight: 600;
+}
+.searching > span:nth-child(2) { flex: 1; }
+.searching-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.searching-dot { flex: none; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.3; scale: 0.7; } }
+
+/* A list of big rows with an icon: the Play and More tabs. */
+.menu-heading { margin: 0.5rem 0 -0.25rem; color: var(--muted); font-family: "Source Sans 3", sans-serif; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.menu-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.menu-list > a, .menu-list > button {
+  display: flex; align-items: center; gap: 0.9rem; width: 100%; padding: 0.9rem 1rem;
+  border: 1px solid #22606C; border-radius: 12px; background: var(--panel);
+  color: var(--text); font: inherit; font-size: 1.1rem; font-weight: 700; text-align: left; text-decoration: none; cursor: pointer;
+  transition: border-color 150ms;
+}
+.menu-list > a:hover, .menu-list > a:focus-visible, .menu-list > button:hover, .menu-list > button:focus-visible { border-color: var(--accent); }
+.menu-list > * > .icon:first-child { color: var(--accent); }
+.menu-list > * > span { flex: 1; }
+.menu-chevron { color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-banner, .searching-dot { animation: none; }
+  .clock-chevron { transition: none; }
+}

@@ -82,37 +82,92 @@ describe("App when signed in", () => {
     ...over,
   });
   const signedInServer = (routes: Parameters<typeof fakeServer>[0] = {}) =>
-    fakeServer({ "GET /me": { body: ME }, "GET /users/5": { body: player() }, ...routes });
+    fakeServer({
+      "GET /me": { body: ME },
+      "GET /users/5": { body: player() },
+      "GET /me/home": { body: home },
+      "GET /online-games": { body: { games: [] } },
+      ...routes,
+    });
+  const home = {
+    joined: "2026-12-01T10:00:00Z",
+    friends: 2,
+    total_games: 4,
+    games: [
+      {
+        kind: "online",
+        id: 31,
+        opponent: { id: 9, display_name: "Ann Example", rating: 1250 },
+        clock: "5+3",
+        result: "won",
+        reason: "checkmate",
+        rating_change: 17,
+        finished_at: "2026-12-14T10:00:00Z",
+      },
+      {
+        kind: "bot",
+        id: 7,
+        opponent: { id: null, display_name: "KhanalBot Hard", rating: 1600 },
+        clock: null,
+        result: "lost",
+        reason: "resignation",
+        rating_change: -5,
+        finished_at: "2026-12-13T10:00:00Z",
+      },
+    ],
+  };
 
-  it("shows your profile card and offers the games, friends and leaderboard", async () => {
+  it("opens Home with your numbers, your history and the tab bar", async () => {
     const fetchMock = signedInServer();
     render(<App />);
-    const card = await screen.findByRole("link", { name: "Your profile: Night Pool" });
+    expect(await screen.findByRole("heading", { name: "Night Pool" })).toBeTruthy();
     expect(screen.queryByRole("img", { name: "KhanalChess battle unicorn" })).toBeNull();
-    expect(card.getAttribute("href")).toBe("#profile");
-    await within(card).findByText("Rating 1216 · 3W 1L 0D");
-    expect(screen.getByRole("link", { name: "Play" }).getAttribute("href")).toBe("#play");
-    expect(screen.getByRole("link", { name: "Play a friend on this device" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Friends" }).getAttribute("href")).toBe("#friends");
-    expect(screen.getByRole("link", { name: "Leaderboard" }).getAttribute("href")).toBe("#leaderboard");
+    expect(await screen.findByText("1216")).toBeTruthy();
+    expect(screen.getByText("1 Dec 2026")).toBeTruthy();
+    const history = screen.getByRole("link", { name: "Ann Example (1250)" });
+    expect(history.getAttribute("href")).toBe("#online/31");
+    expect(screen.getByText("+17")).toBeTruthy();
+    expect(screen.getByText("KhanalBot Hard")).toBeTruthy();
+    expect(screen.getByLabelText("Lost")).toBeTruthy();
+
+    const tabs = within(screen.getByRole("navigation", { name: "Main" }));
+    expect(tabs.getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBe("page");
+    expect(tabs.getByRole("link", { name: "Play" }).getAttribute("href")).toBe("#new");
+    expect(tabs.getByRole("link", { name: "Friends" }).getAttribute("href")).toBe("#friends");
+    expect(tabs.getByRole("link", { name: "Ranks" }).getAttribute("href")).toBe("#leaderboard");
+    expect(tabs.getByRole("link", { name: "More" }).getAttribute("href")).toBe("#more");
     expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:8000/me");
+  });
+
+  it("offers the ways to play on the Play tab", async () => {
+    signedInServer();
+    window.location.hash = "#new";
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "New game" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start game" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Play KhanalBot" }).getAttribute("href")).toBe("#play");
+    expect(screen.getByRole("link", { name: "Play a friend online" }).getAttribute("href")).toBe("#online");
+    expect(screen.getByRole("link", { name: "Play on this device" }).getAttribute("href")).toBe("#play-friend");
   });
 
   it("opens the bot game from PLAY and goes back to the menu", async () => {
     signedInServer({ "GET /games/current": { body: { game: null } } });
     render(<App />);
-    await screen.findByRole("link", { name: "Your profile: Night Pool" });
+    await screen.findByRole("heading", { name: "Night Pool" });
     await go("#play");
     expect(screen.getByRole("grid", { name: "Chess board" })).toBeTruthy();
     expect(await screen.findByRole("group", { name: "Bot level" })).toBeTruthy();
+    // The board has the whole screen: no tab bar in a game.
+    expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
     await go("");
-    expect(screen.getByRole("link", { name: "Play" })).toBeTruthy();
+    expect(await screen.findByRole("navigation", { name: "Main" })).toBeTruthy();
   });
 
   it("signs out", async () => {
     const fetchMock = signedInServer({ "POST /logout": { status: 204 } });
     render(<App />);
-    await screen.findByRole("link", { name: "Your profile: Night Pool" });
+    await screen.findByRole("heading", { name: "Night Pool" });
+    await go("#more");
     await act(async () => screen.getByRole("button", { name: "Sign out" }).click());
     expect(await screen.findByRole("link", { name: "Sign in to play" })).toBeTruthy();
     expect(callsTo(fetchMock, "POST", "/logout")).toHaveLength(1);
