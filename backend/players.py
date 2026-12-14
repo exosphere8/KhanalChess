@@ -5,13 +5,22 @@ import re
 from backend.friends import FRIEND_JOIN, FRIEND_STATUS
 from backend.migrate import connect
 
-# Wins, losses and draws for each player, from finished games.
+# Wins, losses and draws for each player, from finished games against
+# KhanalBot and online.
 STATS = (
     "SELECT player_id,"
-    " count(*) FILTER (WHERE status = 'won') AS wins,"
-    " count(*) FILTER (WHERE status = 'lost') AS losses,"
-    " count(*) FILTER (WHERE status = 'drawn') AS draws"
-    " FROM games WHERE status <> 'playing' GROUP BY player_id"
+    " count(*) FILTER (WHERE result = 'won') AS wins,"
+    " count(*) FILTER (WHERE result = 'lost') AS losses,"
+    " count(*) FILTER (WHERE result = 'drawn') AS draws"
+    " FROM ("
+    "SELECT player_id, status AS result FROM games WHERE status <> 'playing'"
+    " UNION ALL SELECT white_id, CASE winner WHEN 'white' THEN 'won'"
+    " WHEN 'black' THEN 'lost' ELSE 'drawn' END"
+    " FROM online_games WHERE status = 'finished'"
+    " UNION ALL SELECT black_id, CASE winner WHEN 'black' THEN 'won'"
+    " WHEN 'white' THEN 'lost' ELSE 'drawn' END"
+    " FROM online_games WHERE status = 'finished'"
+    ") results GROUP BY player_id"
 )
 
 # 3 to 24 letters (any language), digits, spaces and . _ ' -

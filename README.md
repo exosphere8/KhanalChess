@@ -19,7 +19,8 @@ on AWS in Sydney.
   PostgreSQL is unreachable.
 - Version: GET /version answers with the commit the server was built from,
   or "unknown" when it is not set.
-- Database: users, identities, sessions, games and friendships tables,
+- Database: users, identities, sessions, games, friendships,
+  online_games and challenges tables,
   created by a small
   migration runner (numbered SQL files, each applied once). With
   RUN_MIGRATIONS=1 the container applies new migrations before it starts.
@@ -36,17 +37,27 @@ on AWS in Sydney.
   which moves your Elo rating (POST /games, POST /games/{id}/moves, POST
   /games/{id}/resign, GET /games/current). The bot is a small alpha-beta
   search on python-chess, capped at 1.5 seconds a move.
+- Online play: challenge a friend or send a link (with a QR code), then
+  play live over a WebSocket: moves, chat, draw offers, resign, chess
+  clocks (3+2 up to 15+10, kept by the server), rematch with the colours
+  swapped, who is online, and "your move" news on any
+  screen. The server checks every
+  move and both ratings move. Origin and session checks, rate limits,
+  cleaned chat that is never stored, and strict browser security headers
+  (see docs/online-play-decision.md).
 - Players: a profile with your rating, wins, losses and draws and a QR
   code that opens your page on a friend's phone; changing your shown name;
   search by name; friend requests; and a leaderboard. All for signed-in
   players only.
 - Frontend: a React opening menu with an original SVG bishop. Signed-out
-  players are asked to sign in with Google; signed-in players play the bot
+  players are greeted by the battle unicorn, our animated mascot, and
+  asked to sign in with Google; signed-in players play the bot
   or a friend on the same device. The board uses our own SVG pieces, gold
   for White and diamond silver for Black, shows where a piece can go, and
   has Flip, plus Resign in rated games and Undo on one device. The moves are listed beside the board, and a bot game
   has a chat where KhanalBot answers and reacts to the game. About Us has
-  support contacts. The KC icon is our own.
+  support contacts. The KC icon is our own, and a shared link shows a
+  preview card.
 - Delivery: every merge to main publishes the API and frontend images and
   deploys both to AWS (see The pipeline).
 
@@ -207,6 +218,8 @@ database $21.01), paid from credits.
   before playing.
 - docs/players-decision.md: rated games kept on the server, Elo ratings,
   profiles, friends and the leaderboard.
+- docs/online-play-decision.md: online games over a WebSocket, chat, and
+  how the site is secured.
 
 Each record states its own status at the top.
 
@@ -226,7 +239,18 @@ ruff check .
 
 The database tests skip when no database is reachable, so a plain pytest
 run stays green on a laptop. Skipped tests prove nothing, so run them
-against a database before trusting the result.
+against a database before trusting the result. A throwaway PostgreSQL,
+the same as CI's, on port 5433 so it never meets the compose one:
+
+```powershell
+docker run --rm -d --name kc-test -p 5433:5432 -e POSTGRES_PASSWORD=kc_test postgres:17
+$env:DATABASE_URL = "postgresql://postgres:kc_test@localhost:5433/postgres"
+pytest -q
+docker stop kc-test
+```
+
+Close the terminal (or run `Remove-Item Env:DATABASE_URL`) afterwards, so
+later commands do not reach for the stopped database.
 
 API and database:
 
@@ -258,6 +282,14 @@ npm run dev
 The dev server runs at localhost:5173. Use npm run lint, npm test and
 npm run build for the other checks.
 
+To try online play on one computer, open the site in a normal window and
+in a private window, and sign in with two different Google accounts (both
+must be test users of the OAuth client). Challenge one from the other, or
+make a link and open it in the other window. The API only accepts the
+live socket from FRONTEND_URL, which is http://localhost:5173 unless .env
+says otherwise. After pulling changes that add a migration, run the
+migration command above again.
+
 ## Roadmap
 
 1. Move the API, the database and the frontend to AWS with Terraform
@@ -265,7 +297,9 @@ npm run build for the other checks.
 2. The game screen and play against the computer (done).
 3. Switch the frontend to TypeScript, in one pull request (done).
 4. Rated games, profiles, friends and a leaderboard (done).
-5. Online play between two devices, with chat and Add friend in a match.
+5. Online play between two devices, with chat and Add friend in a match
+   (done).
+6. Rematches and clocks (done). Spectators next.
 
 ## License
 

@@ -40,7 +40,60 @@ export type Player = {
 
 export type RankedPlayer = Player & { rank: number };
 
-export type Friend = { id: number; display_name: string; rating: number };
+export type Friend = { id: number; display_name: string; rating: number; online?: boolean };
+
+// A player as an online game or a challenge names them.
+export type Person = { id: number; display_name: string; rating: number };
+
+// A game between two players online, as the server keeps it.
+export type OnlineGame = {
+  id: number;
+  white: Person;
+  black: Person;
+  moves: string[];
+  fen: string;
+  turn: "white" | "black";
+  status: "playing" | "finished";
+  winner: "white" | "black" | null;
+  reason: string | null;
+  draw_offer: "white" | "black" | null;
+  white_change: number | null;
+  black_change: number | null;
+  clock: GameClock | null;
+};
+
+export type ChallengeColor = "white" | "black" | "random";
+
+// Time controls: minutes each plus seconds added after every move.
+export const TIME_CONTROLS = ["3+2", "5+3", "10+0", "15+10"] as const;
+export type TimeControl = (typeof TIME_CONTROLS)[number];
+
+// A timed game's clock: each side's time left in milliseconds when the
+// server sent it, and the side whose clock is running (none until both
+// sides have moved, and after the game).
+export type GameClock = {
+  control: TimeControl;
+  initial: number;
+  increment: number;
+  white: number;
+  black: number;
+  running: "white" | "black" | null;
+};
+
+// A challenge to a friend (opponent set) or an open link (opponent null).
+// color is the challenger's. rematch_of is the finished game a rematch was
+// asked from.
+export type Challenge = {
+  code: string;
+  challenger: Person;
+  opponent: Person | null;
+  color: ChallengeColor;
+  status: "open" | "accepted" | "declined" | "cancelled" | "expired";
+  game_id: number | null;
+  created_at: string;
+  rematch_of: number | null;
+  clock: TimeControl | null;
+};
 
 export type FriendLists = { friends: Friend[]; incoming: Friend[]; outgoing: Friend[] };
 
@@ -106,3 +159,24 @@ export async function getMe(): Promise<User | null> {
 export async function logout(): Promise<void> {
   await fetch(`${API_URL}/logout`, { method: "POST", credentials: "include" });
 }
+
+// Online play: challenges start games; the live socket (live.ts) does the rest.
+export const createChallenge = (opponent_id: number | null, color: ChallengeColor, clock: TimeControl | null = null) =>
+  call<Challenge>("/challenges", post({ opponent_id, color, clock }));
+export const getChallenges = () =>
+  call<{ incoming: Challenge[]; outgoing: Challenge[] }>("/challenges");
+export const getChallenge = (code: string) =>
+  call<Challenge>(`/challenges/${encodeURIComponent(code)}`);
+export const acceptChallenge = (code: string) =>
+  call<OnlineGame>(`/challenges/${encodeURIComponent(code)}/accept`, post());
+export const closeChallenge = (code: string) =>
+  call<void>(`/challenges/${encodeURIComponent(code)}`, { method: "DELETE" });
+export const getOnlineGames = () => call<{ games: OnlineGame[] }>("/online-games");
+export const getOnlineGame = (id: number) => call<OnlineGame>(`/online-games/${id}`);
+// Ask for a rematch, or accept the one already asked: the answer is the
+// waiting challenge or the new game.
+export const askRematch = (id: number) =>
+  call<{ challenge?: Challenge; game?: OnlineGame }>(`/online-games/${id}/rematch`, post());
+
+// The link that opens a challenge.
+export const challengeLink = (code: string) => `${window.location.origin}/#join/${code}`;

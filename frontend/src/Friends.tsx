@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getFriends, searchPlayers, type FriendLists, type FriendStatus, type Player } from "./api";
+import ChallengeButton from "./ChallengeButton";
 import FriendButton from "./FriendButton";
 import PlayerRow from "./PlayerRow";
 import Screen from "./Screen";
@@ -104,8 +105,17 @@ export default function Friends() {
   ];
 
   const row = (friend: FriendLists["friends"][number], status: FriendStatus) => (
-    <PlayerRow key={friend.id} id={friend.id} name={friend.display_name} rating={friend.rating}>
-      <FriendButton id={friend.id} name={friend.display_name} status={status} onChange={reload} />
+    <PlayerRow
+      key={friend.id}
+      id={friend.id}
+      name={friend.display_name}
+      rating={friend.rating}
+      online={status === "friends" ? friend.online : undefined}
+    >
+      <span className="friend-actions">
+        {status === "friends" && <ChallengeButton id={friend.id} name={friend.display_name} />}
+        <FriendButton id={friend.id} name={friend.display_name} status={status} onChange={reload} />
+      </span>
     </PlayerRow>
   );
 

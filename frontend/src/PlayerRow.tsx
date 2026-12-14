@@ -8,12 +8,14 @@ type Props = {
   rank?: number;
   record?: { wins: number; losses: number; draws: number };
   mine?: boolean;
+  // Whether they are on the site right now, where it is known.
+  online?: boolean;
   children?: ReactNode;
 };
 
 // One player in a list: rank, initials, name (a link to their page),
 // rating and record, then actions on the right.
-export default function PlayerRow({ id, name, rating, rank, record, mine, children }: Props) {
+export default function PlayerRow({ id, name, rating, rank, record, mine, online, children }: Props) {
   return (
     <li className={mine ? "player-row mine" : "player-row"}>
       {rank !== undefined && <span className="rank">{rank}</span>}
@@ -23,6 +25,9 @@ export default function PlayerRow({ id, name, rating, rank, record, mine, childr
           {name}
         </a>
         <span className="row-meta">
+          {online !== undefined && (
+            <span className={online ? "presence on" : "presence"}>{online ? "online" : "away"}</span>
+          )}
           {rating}
           {record && (
             <>

@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: {
       "/api": {
         target: "http://localhost:8000",
+        ws: true, // the live socket at /api/ws
         rewrite: (path) => path.replace(/^\/api/, ""),
       },
     },

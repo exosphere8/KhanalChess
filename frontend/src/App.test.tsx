@@ -1,7 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { callsTo, fakeServer } from "./fakeServer";
+import { callsTo, fakeServer, fakeSocket } from "./fakeServer";
+import { live } from "./live";
+
+beforeEach(() => {
+  fakeSocket();
+});
 
 function signedIn(user: object | null) {
   const fetchMock = vi.fn().mockResolvedValue(
@@ -22,6 +27,7 @@ async function go(hash: string) {
 
 afterEach(() => {
   cleanup();
+  live.stop();
   vi.unstubAllGlobals();
   window.location.hash = "";
   localStorage.clear();
@@ -34,6 +40,12 @@ describe("App when signed out", () => {
     const signIn = await screen.findByRole("link", { name: "Sign in to play" });
     expect(signIn.getAttribute("href")).toBe("http://localhost:8000/auth/google/login");
     expect(screen.queryByRole("link", { name: "Play" })).toBeNull();
+  });
+
+  it("greets you with the battle unicorn", async () => {
+    signedIn(null);
+    render(<App />);
+    expect(await screen.findByRole("img", { name: "KhanalChess battle unicorn" })).toBeTruthy();
   });
 
   it("keeps the game closed even when #play is typed", async () => {
@@ -76,6 +88,7 @@ describe("App when signed in", () => {
     const fetchMock = signedInServer();
     render(<App />);
     const card = await screen.findByRole("link", { name: "Your profile: Night Pool" });
+    expect(screen.queryByRole("img", { name: "KhanalChess battle unicorn" })).toBeNull();
     expect(card.getAttribute("href")).toBe("#profile");
     await within(card).findByText("Rating 1216 · 3W 1L 0D");
     expect(screen.getByRole("link", { name: "Play" }).getAttribute("href")).toBe("#play");
@@ -197,7 +210,7 @@ describe("A player link before sign-in", () => {
     window.location.hash = "#player/9";
     const first = render(<App />);
     expect(await screen.findByText("Sign in to see this player and add them as a friend.")).toBeTruthy();
-    expect(localStorage.getItem("kc-after-sign-in")).toBe("#player/9");
+    await waitFor(() => expect(localStorage.getItem("kc-after-sign-in")).toBe("#player/9"));
     first.unmount();
 
     // Google sends you back to the site's front page.

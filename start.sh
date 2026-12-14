@@ -7,5 +7,7 @@ if [ "$RUN_MIGRATIONS" = "1" ]; then
     python -m backend.migrate
 fi
 
+# --ws-max-size: the live socket's messages are small, so a bigger frame
+# is refused before it is read into memory.
 exec uvicorn backend.main:app --host 0.0.0.0 --port "${PORT:-8000}" \
-    --log-config backend/log_config.json
+    --ws-max-size 8192 --log-config backend/log_config.json
