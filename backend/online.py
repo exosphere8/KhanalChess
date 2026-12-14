@@ -182,20 +182,48 @@ def _start_game(conn, row, me: int) -> dict:
     if color == "random":
         color = secrets.choice(COLORS)
     white, black = (challenger, me) if color == "white" else (me, challenger)
-    control = row[9]
-    initial, increment = CLOCKS[control] if control else (None, None)
-    game_id = conn.execute(
-        "INSERT INTO online_games (white_id, black_id, time_control, initial_ms,"
-        " increment_ms, white_ms, black_ms) VALUES (%s, %s, %s, %s, %s, %s, %s)"
-        " RETURNING id",
-        (white, black, control, initial, increment, initial, initial),
-    ).fetchone()[0]
+    game_id = _new_game(conn, white, black, row[9])
     conn.execute(
         "UPDATE challenges SET status = 'accepted', game_id = %s,"
         " opponent_id = %s WHERE id = %s",
         (game_id, me, challenge_id),
     )
     return _game_view(conn, _game_row(conn, "id = %s", (game_id,)))
+
+
+def _new_game(conn, white: int, black: int, control: str | None) -> int:
+    initial, increment = CLOCKS[control] if control else (None, None)
+    return conn.execute(
+        "INSERT INTO online_games (white_id, black_id, time_control, initial_ms,"
+        " increment_ms, white_ms, black_ms) VALUES (%s, %s, %s, %s, %s, %s, %s)"
+        " RETURNING id",
+        (white, black, control, initial, increment, initial, initial),
+    ).fetchone()[0]
+
+
+def start_match(first: int, second: int, control: str) -> dict:
+    """Start a game between two players the matchmaker paired, colours
+    at random. backend/live.py keeps the queue."""
+    if control not in CLOCKS:
+        raise OnlineError(400, "unknown time control")
+    with connect() as conn, conn.transaction():
+        conn.execute(
+            "SELECT 1 FROM users WHERE id IN (%s, %s) ORDER BY id FOR UPDATE",
+            (first, second),
+        )
+        for user_id in (first, second):
+            if _active_games(conn, user_id) >= MAX_ACTIVE_GAMES:
+                raise OnlineError(429, "too many games are being played at once")
+        white, black = (
+            (first, second)
+            if secrets.choice((True, False))
+            else (
+                second,
+                first,
+            )
+        )
+        game_id = _new_game(conn, white, black, control)
+        return _game_view(conn, _game_row(conn, "id = %s", (game_id,)))
 
 
 def rematch(me: int, game_id: int) -> tuple[str, dict, int, str]:

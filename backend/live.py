@@ -105,13 +105,34 @@ class Flag(_Message):
     game: int
 
 
+class Seek(_Message):
+    """Find a random opponent who wants the same clock."""
+
+    type: Literal["seek"]
+    clock: Literal["3+2", "5+3", "10+0", "15+10"]
+
+
+class Unseek(_Message):
+    type: Literal["unseek"]
+
+
 class Ping(_Message):
     type: Literal["ping"]
 
 
 MESSAGE = TypeAdapter(
     Annotated[
-        Join | Leave | Move | Chat | Resign | Draw | Claim | Flag | Ping,
+        Join
+        | Leave
+        | Move
+        | Chat
+        | Resign
+        | Draw
+        | Claim
+        | Flag
+        | Seek
+        | Unseek
+        | Ping,
         Field(discriminator="type"),
     ]
 )
@@ -156,6 +177,7 @@ class Client:
     checked: float = field(default_factory=time.monotonic)
     flood: _Window = field(default_factory=lambda: _Window(*FLOOD_LIMIT))
     chat: _Window = field(default_factory=lambda: _Window(*CHAT_LIMIT))
+    seeking: str | None = None  # the clock this socket waits for a game at
 
 
 class Hub:
@@ -166,6 +188,8 @@ class Hub:
         self.away: dict[tuple[int, int], float] = {}  # (game, user) -> since
         self.finished: set[int] = set()  # finished games someone is still in
         self.chat_ids = 0
+        # Sockets waiting for a random opponent, oldest first, by clock.
+        self.seeks: dict[str, list[Client]] = {}
 
     # Who is here.
     def is_online(self, user_id: int) -> bool:
@@ -208,7 +232,23 @@ class Hub:
     def add(self, client: Client) -> None:
         self.clients.setdefault(client.user["id"], set()).add(client)
 
+    def unseek(self, client: Client) -> None:
+        if client.seeking is not None:
+            waiting = self.seeks.get(client.seeking, [])
+            if client in waiting:
+                waiting.remove(client)
+            client.seeking = None
+
+    def take_opponent(self, client: Client, clock: str) -> Client | None:
+        """The longest waiting other player at this clock, out of the queue."""
+        for other in self.seeks.get(clock, []):
+            if other.user["id"] != client.user["id"]:
+                self.unseek(other)
+                return other
+        return None
+
     async def remove(self, client: Client) -> None:
+        self.unseek(client)
         for game_id in list(client.games):
             await self.leave(client, game_id)
         mine = self.clients.get(client.user["id"], set())
@@ -365,6 +405,13 @@ async def _handle(client: Client, message) -> None:
     if isinstance(message, Chat):
         await _chat(client, message)
         return
+    if isinstance(message, Unseek):
+        hub.unseek(client)
+        await hub._send(client, {"type": "unseeked"})
+        return
+    if isinstance(message, Seek):
+        await _seek(client, message.clock)
+        return
 
     try:
         if isinstance(message, Join):
@@ -412,6 +459,32 @@ async def _handle(client: Client, message) -> None:
     await hub.send_game(game, last)
     if game["status"] == "finished":
         hub.forget_game(game["id"])
+
+
+async def _seek(client: Client, clock: str) -> None:
+    """Pair with the longest waiting player at the same clock, or wait."""
+    if not await _still_signed_in(client, force=True):
+        await client.socket.close(code=1008)
+        return
+    hub.unseek(client)
+    other = hub.take_opponent(client, clock)
+    if other is None:
+        client.seeking = clock
+        hub.seeks.setdefault(clock, []).append(client)
+        await hub._send(client, {"type": "seeking", "clock": clock})
+        return
+    try:
+        game = await run_in_threadpool(
+            online.start_match, other.user["id"], client.user["id"], clock
+        )
+    except online.OnlineError as error:
+        # The other player keeps their place; this one hears why not.
+        other.seeking = clock
+        hub.seeks.setdefault(clock, []).insert(0, other)
+        await _error(client, error.detail)
+        return
+    for player in (other, client):
+        await hub._send(player, {"type": "matched", "game": game})
 
 
 async def _chat(client: Client, message: Chat) -> None:

@@ -113,6 +113,13 @@ def me(request: Request):
     return signed_in_user(request)
 
 
+@app.get("/me/home")
+def my_home(request: Request):
+    """The Home tab: joined date, friend count and recent games."""
+    user = signed_in_user(request)
+    return players.home(user["id"])
+
+
 @app.patch("/me")
 def rename_me(body: RenameRequest, request: Request):
     user = signed_in_user(request)

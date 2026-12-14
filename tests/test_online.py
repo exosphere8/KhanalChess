@@ -633,3 +633,99 @@ def test_a_rematch_keeps_the_time_control(make_player):
     assert (kind, challenge["clock"]) == ("challenge", "10+0")
     kind, new, _, _ = online.rematch(black.id, started["id"])
     assert new["clock"]["control"] == "10+0"
+
+
+# --------------------------------------------------------------- matchmaking
+
+
+def test_two_players_at_the_same_clock_are_matched(make_player):
+    ann, bob, cat = make_player("Ann"), make_player("Bob"), make_player("Cat")
+    with ann.socket() as a, bob.socket() as b, cat.socket() as c:
+        for ws in (a, b, c):
+            receive(ws, "hello")
+        a.send_json({"type": "seek", "clock": "5+3"})
+        assert receive(a, "seeking")["clock"] == "5+3"
+        # Another clock waits on its own.
+        c.send_json({"type": "seek", "clock": "10+0"})
+        receive(c, "seeking")
+        b.send_json({"type": "seek", "clock": "5+3"})
+        game = receive(b, "matched")["game"]
+        assert receive(a, "matched")["game"]["id"] == game["id"]
+        assert {game["white"]["id"], game["black"]["id"]} == {ann.id, bob.id}
+        assert game["clock"]["control"] == "5+3"
+        c.send_json({"type": "unseek"})
+        receive(c, "unseeked")
+
+
+def test_you_are_never_matched_with_yourself(make_player):
+    ann = make_player("Ann")
+    with ann.socket() as one, ann.socket() as two:
+        receive(one, "hello")
+        receive(two, "hello")
+        one.send_json({"type": "seek", "clock": "3+2"})
+        receive(one, "seeking")
+        two.send_json({"type": "seek", "clock": "3+2"})
+        receive(two, "seeking")
+
+
+def test_leaving_the_queue(make_player):
+    ann, bob = make_player("Ann"), make_player("Bob")
+    with ann.socket() as a:
+        receive(a, "hello")
+        a.send_json({"type": "seek", "clock": "3+2"})
+        receive(a, "seeking")
+        a.send_json({"type": "unseek"})
+        receive(a, "unseeked")
+    with ann.socket() as a:
+        receive(a, "hello")
+        a.send_json({"type": "seek", "clock": "3+2"})
+        receive(a, "seeking")
+    # Ann closed her socket while waiting: Bob waits instead of matching.
+    with bob.socket() as b:
+        receive(b, "hello")
+        b.send_json({"type": "seek", "clock": "3+2"})
+        receive(b, "seeking")
+
+
+def test_a_seek_needs_a_known_clock(make_player):
+    ann = make_player("Ann")
+    with ann.socket() as a:
+        receive(a, "hello")
+        a.send_json({"type": "seek", "clock": "1+0"})
+        assert receive(a, "error")["detail"] == "bad message"
+
+
+# ---------------------------------------------------------------------- home
+
+
+def test_home_lists_your_latest_games(game):
+    white, black, started = game
+    befriend(white, black)
+    with migrate.connect() as conn:
+        conn.execute(
+            "INSERT INTO games (player_id, bot_level, player_color, status, reason,"
+            " rating_change, finished_at) VALUES"
+            " (%s, 3, 'white', 'won', 'checkmate', 22, now() - interval '1 hour')",
+            (white.id,),
+        )
+    online.resign(black.id, started["id"])
+    home = client.get("/me/home", headers=white.headers).json()
+    assert home["friends"] == 1
+    assert home["total_games"] == 2
+    newest, older = home["games"]
+    assert newest["kind"] == "online"
+    assert newest["opponent"]["id"] == black.id
+    assert (newest["result"], newest["reason"], newest["rating_change"]) == (
+        "won",
+        "resignation",
+        16,
+    )
+    assert older["opponent"] == {
+        "id": None,
+        "display_name": "KhanalBot Hard",
+        "rating": 1600,
+    }
+    assert older["result"] == "won"
+    theirs = client.get("/me/home", headers=black.headers).json()
+    assert theirs["games"][0]["result"] == "lost"
+    assert client.get("/me/home").status_code == 401
