@@ -23,7 +23,7 @@ export default function About() {
         DevOps and clean code from end to end along the way.
       </p>
       <p>
-        You can play KhanalBot at three levels or a friend on the same device.
+        You can play KhanalBot, players online, puzzles and friends on the same device.
         Every move is checked on our server, which runs on AWS in Sydney.
       </p>
 
@@ -35,12 +35,6 @@ export default function About() {
         </li>
         <li>
           Email: <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
-        </li>
-        <li>
-          More about me:{" "}
-          <a href="https://exosphere8.github.io/nischalkh-site/" rel="noopener">
-            exosphere8.github.io/nischalkh-site
-          </a>
         </li>
       </ul>
 

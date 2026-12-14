@@ -15,7 +15,8 @@ function PastRow({ game }: { game: PastGame }) {
   const change = game.rating_change;
   const name = (
     <>
-      {game.opponent.display_name} <span className="row-rating">({game.opponent.rating})</span>
+      {game.opponent.display_name}
+      {game.opponent.rating !== null && <span className="row-rating"> ({game.opponent.rating})</span>}
     </>
   );
   return (
@@ -24,11 +25,9 @@ function PastRow({ game }: { game: PastGame }) {
         <Icon name={game.kind === "bot" ? "bot" : game.clock ? "clock" : "globe"} />
       </span>
       <span className="row-main">
-        {game.kind === "online" ? (
-          <a className="row-name" href={`#online/${game.id}`}>{name}</a>
-        ) : (
-          <span className="row-name">{name}</span>
-        )}
+        <a className="row-name" href={`#review/${game.kind}/${game.id}`} aria-label={`Review your game against ${game.opponent.display_name}`}>
+          {name}
+        </a>
         <span className="row-meta">
           {game.kind === "bot" ? "KhanalBot" : game.clock ? `Online · ${game.clock}` : "Online"}
         </span>
@@ -109,6 +108,15 @@ export default function Home({ me }: { me: User }) {
       </section>
 
       <a className="btn btn-play" href="#new">Play</a>
+
+      <a className="card daily-puzzle" href="#puzzles/daily">
+        <Icon name="puzzle" />
+        <span>
+          <strong>Daily puzzle</strong>
+          <small>One puzzle for everyone today. Then keep going in Puzzles.</small>
+        </span>
+        <Icon name="chevron" className="icon menu-chevron" />
+      </a>
 
       {playing.length > 0 && (
         <section className="card">

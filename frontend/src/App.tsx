@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import About from "./About";
+import Analysis from "./Analysis";
 import { API_URL, getMe, logout, type User } from "./api";
 import Friends from "./Friends";
 import Game from "./Game";
@@ -12,13 +13,16 @@ import Notices from "./Notices";
 import Online, { JoinChallenge } from "./Online";
 import OnlineGame from "./OnlineGame";
 import PlayMenu from "./PlayMenu";
+import Puzzles from "./Puzzles";
+import Settings from "./Settings";
 import { PlayerPage, Profile } from "./Profile";
 import TabBar from "./TabBar";
-import Unicorn from "./Unicorn";
 
 // The hash picks the screen (# home, #new, #play, #play-friend, #online,
 // #online/3, #join/<code>, #profile, #friends, #leaderboard, #player/12,
-// #more, #about), so the back button works without a router.
+// #puzzles, #puzzles/daily, #puzzles/7, #review/bot/4, #review/online/9,
+// #analysis, #analysis/e2e4.e7e5, #settings, #more, #about), so the back
+// button works without a router.
 const subscribe = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
@@ -30,6 +34,9 @@ const PENDING = "kc-after-sign-in";
 const PLAYER = /^#player\/(\d{1,15})$/;
 const JOIN = /^#join\/([\w-]{8,40})$/;
 const ONLINE_GAME = /^#online\/(\d{1,15})$/;
+const REVIEW = /^#review\/(bot|online)\/(\d{1,15})$/;
+const ANALYSIS = /^#analysis(?:\/((?:[a-h][1-8][a-h][1-8][qrbn]?)(?:\.[a-h][1-8][a-h][1-8][qrbn]?){0,599}))?$/;
+const PUZZLES = /^#puzzles(?:\/(daily|\d{1,9}))?$/;
 
 export default function App() {
   const hash = useSyncExternalStore(subscribe, getHash);
@@ -43,6 +50,9 @@ export default function App() {
   const player = PLAYER.exec(hash);
   const join = JOIN.exec(hash);
   const onlineGame = ONLINE_GAME.exec(hash);
+  const review = REVIEW.exec(hash);
+  const analysis = ANALYSIS.exec(hash);
+  const puzzles = PUZZLES.exec(hash);
   const linkHash = player?.[0] ?? join?.[0] ?? null;
 
   // The live socket is open while someone is signed in.
@@ -66,7 +76,8 @@ export default function App() {
 
   const screen = pickScreen();
   // The board fills the screen in a game; everywhere else the tab bar shows.
-  const inGame = hash === "#play" || hash === "#play-friend" || onlineGame !== null;
+  const inGame =
+    hash === "#play" || hash === "#play-friend" || onlineGame !== null || review !== null || analysis !== null;
   if (screen) {
     return (
       <>
@@ -97,6 +108,23 @@ export default function App() {
     if (hash === "#leaderboard") return <Leaderboard />;
     if (player) return <PlayerPage key={player[1]} id={Number(player[1])} />;
     if (hash === "#new") return <PlayMenu />;
+    if (review) {
+      return (
+        <Analysis
+          key={hash}
+          source={{ kind: review[1] as "bot" | "online", id: Number(review[2]) }}
+          me={me}
+        />
+      );
+    }
+    if (analysis) {
+      return <Analysis key={hash} source={{ kind: "free", moves: analysis[1] ? analysis[1].split(".") : [] }} me={me} />;
+    }
+    if (puzzles) {
+      const which = puzzles[1] === undefined ? "next" : puzzles[1] === "daily" ? "daily" : Number(puzzles[1]);
+      return <Puzzles key={hash} which={which} />;
+    }
+    if (hash === "#settings") return <Settings me={me} onDeleted={() => setMe(null)} />;
     if (hash === "#more") return <More onSignOut={signOut} />;
     return <Home me={me} />;
   }
@@ -111,7 +139,10 @@ export default function App() {
   return (
     <>
     <main className="menu">
-      {me === null ? <Unicorn /> : <Logo />}
+      <div className="hover-bishop">
+        <Logo title="KhanalChess bishop" />
+        <span className="bishop-shadow" aria-hidden="true" />
+      </div>
       <h1>KhanalChess</h1>
       <p className="tagline">A minimalistic chess game.</p>
       {me === undefined && <p className="tagline">Loading…</p>}

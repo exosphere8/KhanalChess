@@ -1,5 +1,5 @@
 import { Chess, type Move } from "chess.js";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   getCurrentGame,
@@ -13,10 +13,15 @@ import Board from "./Board";
 import ConfirmDialog from "./ConfirmDialog";
 import Chat, { type ChatMessage } from "./Chat";
 import { colorOf, parseFen, squareIndex, squareName, START_FEN, type Color } from "./fen";
+import GameOver from "./GameOver";
 import MoveList from "./MoveList";
+import MoveNav from "./MoveNav";
+import { useOpening } from "./opening";
+import { useSettings } from "./settings";
+import { useEndSound, useMoveSounds } from "./useGameSounds";
 import NewGame, { type SideChoice } from "./NewGame";
 import PlayerBar from "./PlayerBar";
-import { after, outcomeOf, playOn, REASONS, replay, START, type Outcome, type Position } from "./positions";
+import { after, material, outcomeOf, playOn, REASONS, replay, START, type Outcome, type Position } from "./positions";
 import PromotionPicker from "./PromotionPicker";
 import { botLine, botReply, eventFor, type BotEvent } from "./quips";
 
@@ -61,16 +66,52 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
   const [confirmResign, setConfirmResign] = useState(false);
   const [promotion, setPromotion] = useState<{ from: number; to: number; slide: boolean } | null>(null);
   const [chat, setChat] = useState<ChatMessage[]>([]);
+  // The move the board shows while you look back; null follows the game.
+  const [view, setView] = useState<number | null>(null);
+  const [overOpen, setOverOpen] = useState(false);
+  const wasPlaying = useRef(false);
   const nextId = useRef(0);
+  const settings = useSettings();
 
   const current = history[history.length - 1];
   const chess = useMemo(() => new Chess(current.fen), [current.fen]);
-  const { squares, turn } = parseFen(current.fen);
+  const { turn } = parseFen(current.fen);
+  const shownIndex = view === null ? history.length - 1 : Math.min(view, history.length - 1);
+  const shown = history[shownIndex];
+  const viewing = shownIndex < history.length - 1;
+  const { squares } = parseFen(shown.fen);
   const outcome = ended ?? outcomeOf(chess);
   const gameOver = outcome !== null;
   const botsTurn = mode === "bot" && turn !== side;
   const locked =
-    loading || botsTurn || gameOver || thinking || panel !== null || promotion !== null;
+    loading || botsTurn || gameOver || thinking || panel !== null || promotion !== null || viewing;
+
+  const sans = useMemo(() => history.map((p) => p.san), [history]);
+  useMoveSounds(sans, shownIndex);
+  const endSound = !outcome ? null : !outcome.winner ? "draw" : mode === "friend" || outcome.winner === side ? "win" : "lose";
+  useEndSound(endSound);
+  const fens = useMemo(() => history.slice(0, shownIndex + 1).map((p) => p.fen), [history, shownIndex]);
+  const opening = useOpening(fens);
+
+  // The end-of-game card opens when a game you are playing ends.
+  useEffect(() => {
+    if (!gameOver) {
+      wasPlaying.current = true;
+      return;
+    }
+    if (!wasPlaying.current) return;
+    wasPlaying.current = false;
+    const timer = setTimeout(() => setOverOpen(true), 450);
+    return () => clearTimeout(timer);
+  }, [gameOver]);
+
+  const goTo = useCallback(
+    (index: number) => {
+      setView(index >= history.length - 1 ? null : index);
+      setSelected(null);
+    },
+    [history.length],
+  );
 
   // Where the selected piece may go, worked out on the spot for instant hints.
   const targets = useMemo(() => {
@@ -120,6 +161,7 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
     setSelected(null);
     setPromotion(null);
     setConfirmResign(false);
+    setView(null);
   }
 
   // Against KhanalBot, carry on with an unfinished game, or offer a new one.
@@ -214,7 +256,8 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
       setSelected(null);
       return;
     }
-    if (move.promotion) setPromotion({ from, to, slide });
+    if (move.promotion && settings.autoQueen) void play(from, to, slide, "q");
+    else if (move.promotion) setPromotion({ from, to, slide });
     else void play(from, to, slide);
   }
 
@@ -234,6 +277,8 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
     setSideChoice(choice);
     setMessage("");
     setPanel(null);
+    setView(null);
+    setOverOpen(false);
     if (mode === "friend") {
       setSide(mySide);
       setFlipped(false);
@@ -317,6 +362,32 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
         : `${turn === "w" ? "White" : "Black"} to move`;
   const top: Color = flipped ? "w" : "b";
   const bottom: Color = top === "w" ? "b" : "w";
+  const mat = material(shown.fen);
+  const taken = (color: Color) => ({
+    pieces: mat[color],
+    color: (color === "w" ? "b" : "w") as Color,
+    plus: color === "w" ? mat.diff : -mat.diff,
+  });
+  const moves = history.slice(1).map((p) => p.uci ?? "");
+  const review = () => {
+    if (mode === "bot" && gameId !== null) window.location.hash = `#review/bot/${gameId}`;
+    else window.location.hash = `#analysis/${moves.join(".")}`;
+  };
+  let overTitle = "";
+  let tone: "win" | "loss" | "draw" = "draw";
+  if (outcome) {
+    if (!outcome.winner) overTitle = "Draw";
+    else if (mode === "friend") {
+      overTitle = `${outcome.winner === "w" ? "White" : "Black"} wins`;
+      tone = "win";
+    } else if (outcome.winner === side) {
+      overTitle = "You won!";
+      tone = "win";
+    } else {
+      overTitle = "KhanalBot wins";
+      tone = "loss";
+    }
+  }
   // Against KhanalBot a game counts from the first move, even the bot's.
   const inProgress = (mode === "bot" ? gameId !== null : history.length > 1) && !gameOver;
 
@@ -331,16 +402,16 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
       </header>
 
       <section className="board-col">
-        <PlayerBar name={names[top]} active={!gameOver && turn === top} />
+        <PlayerBar name={names[top]} active={!gameOver && turn === top} taken={taken(top)} />
         <div className="board-wrap">
           <Board
             squares={squares}
             selected={selected}
-            lastMove={current.lastMove}
-            targets={targets}
-            check={check}
-            glides={current.glides}
-            moveKey={history.length}
+            lastMove={shown.lastMove}
+            targets={viewing ? new Set() : targets}
+            check={viewing ? null : check}
+            glides={shown.glides}
+            moveKey={shownIndex}
             flipped={flipped}
             disabled={locked}
             canDrag={(index) => !locked && colorOf(squares[index]) === turn}
@@ -363,13 +434,26 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
             />
           )}
         </div>
-        <PlayerBar name={names[bottom]} active={!gameOver && turn === bottom} />
+        <PlayerBar name={names[bottom]} active={!gameOver && turn === bottom} taken={taken(bottom)} />
+        <MoveNav index={shownIndex} last={history.length - 1} onGo={goTo} />
       </section>
 
       <section className="side">
         <p className={gameOver || thinking || loading ? "status" : "status quiet"} role="status">
           {status}
         </p>
+        {opening && (
+          <p className="opening">
+            <b>{opening.eco}</b>
+            {opening.name}
+          </p>
+        )}
+        {viewing && (
+          <p className="viewing-note">
+            Looking back at move {shownIndex}.
+            <button type="button" onClick={() => goTo(history.length - 1)}>Back to the game</button>
+          </p>
+        )}
         {rating && <p className="rating-note">{rating}</p>}
         <p className="message" aria-live="polite">{message}</p>
         <nav className="actions" aria-label="Game actions">
@@ -412,10 +496,29 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
             onCancel={() => setConfirmResign(false)}
           />
         )}
-        <MoveList moves={history.slice(1).map((p) => p.san ?? "")} />
+        {gameOver && (
+          <button type="button" className="btn review-btn" onClick={review}>
+            {mode === "bot" ? "Review this game" : "Analyse this game"}
+          </button>
+        )}
+        <MoveList moves={history.slice(1).map((p) => p.san ?? "")} current={shownIndex - 1} onPick={(i) => goTo(i + 1)} />
         {mode === "bot" && <Chat messages={chat} playerName={playerName} onSend={sendChat} />}
       </section>
 
+      {overOpen && outcome && (
+        <GameOver
+          title={overTitle}
+          reason={outcome.reason}
+          rating={rating || undefined}
+          tone={tone}
+          onClose={() => setOverOpen(false)}
+          actions={[
+            { label: "New game", primary: true, onClick: () => { setOverOpen(false); setPanel("again"); } },
+            { label: mode === "bot" ? "Review game" : "Analyse game", onClick: review },
+            { label: "Home", onClick: () => (window.location.hash = "#") },
+          ]}
+        />
+      )}
       {panel && (
         <NewGame
           mode={mode}

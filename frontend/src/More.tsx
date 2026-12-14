@@ -27,8 +27,23 @@ export default function More({ onSignOut }: { onSignOut: () => void }) {
           <Icon name="chevron" className="icon menu-chevron" />
         </a>
       </nav>
-      <h2 className="menu-heading">Play</h2>
-      <nav className="menu-list" aria-label="Play">
+      <h2 className="menu-heading">Play and learn</h2>
+      <nav className="menu-list" aria-label="Play and learn">
+        <a href="#puzzles">
+          <Icon name="puzzle" />
+          <span>Puzzles</span>
+          <Icon name="chevron" className="icon menu-chevron" />
+        </a>
+        <a href="#puzzles/daily">
+          <Icon name="flame" />
+          <span>Daily puzzle</span>
+          <Icon name="chevron" className="icon menu-chevron" />
+        </a>
+        <a href="#analysis">
+          <Icon name="board" />
+          <span>Analysis board</span>
+          <Icon name="chevron" className="icon menu-chevron" />
+        </a>
         <a href="#online">
           <Icon name="globe" />
           <span>Challenges and links</span>
@@ -37,6 +52,14 @@ export default function More({ onSignOut }: { onSignOut: () => void }) {
         <a href="#play">
           <Icon name="bot" />
           <span>KhanalBot</span>
+          <Icon name="chevron" className="icon menu-chevron" />
+        </a>
+      </nav>
+      <h2 className="menu-heading">Settings</h2>
+      <nav className="menu-list" aria-label="Settings">
+        <a href="#settings">
+          <Icon name="gear" />
+          <span>Board, sound and account</span>
           <Icon name="chevron" className="icon menu-chevron" />
         </a>
       </nav>

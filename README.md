@@ -20,7 +20,7 @@ on AWS in Sydney.
 - Version: GET /version answers with the commit the server was built from,
   or "unknown" when it is not set.
 - Database: users, identities, sessions, games, friendships,
-  online_games and challenges tables,
+  online_games, challenges and puzzle_attempts tables,
   created by a small
   migration runner (numbered SQL files, each applied once). With
   RUN_MIGRATIONS=1 the container applies new migrations before it starts.
@@ -35,8 +35,21 @@ on AWS in Sydney.
 - Rated games against KhanalBot: the server keeps every move, plays the
   bot's reply at three levels (Easy, Medium, Hard) and decides the result,
   which moves your Elo rating (POST /games, POST /games/{id}/moves, POST
-  /games/{id}/resign, GET /games/current). The bot is a small alpha-beta
-  search on python-chess, capped at 1.5 seconds a move.
+  /games/{id}/resign, GET /games/current). The bot is an alpha-beta search
+  on python-chess with piece-square tables, a quiescence search and a
+  transposition table, capped at 1.5 seconds a move.
+- Rated puzzles: puzzles made from real mistakes in Stockfish games
+  (scripts/make_puzzles.py), a puzzle rating of their own, hints, the
+  solution move by move, a streak and a daily puzzle (GET /puzzles/next,
+  /puzzles/daily, /puzzles/{id}, POST /puzzles/{id}/result).
+- Review and analysis: step through any finished game from your history
+  with the arrow keys, try your own lines, ask KhanalBot for a move with an
+  evaluation bar (POST /analyse), copy or download the PGN, or set up a
+  position from a FEN on the free analysis board. The opening's name
+  shows as you play, from the public-domain lichess opening list.
+- Settings and your account: sounds, legal move dots, coordinates,
+  animation, premoves and auto-queen; and Delete account (DELETE /me),
+  which resigns games in progress and removes everything kept about you.
 - Online play: challenge a friend or send a link (with a QR code), then
   play live over a WebSocket: moves, chat, draw offers, resign, chess
   clocks (3+2 up to 15+10, kept by the server), rematch with the colours
@@ -50,16 +63,19 @@ on AWS in Sydney.
   search by name; friend requests; and a leaderboard. All for signed-in
   players only.
 - App menu: once signed in, a tab bar along the bottom (Home, Play,
-  Friends, Ranks, More), like a phone app. Home shows your rating,
+  Puzzles, Friends, Ranks, More), like a phone app. Home shows your rating,
   record, games waiting for you and your game history (GET /me/home).
   Play has a clock picker and Start game, which pairs you with the next
   player who picks the same clock (matchmaking over the live socket).
-- Frontend: a React opening menu with an original SVG bishop. Signed-out
-  players are greeted by the battle unicorn, our animated mascot, and
-  asked to sign in with Google; signed-in players play the bot
-  or a friend on the same device. The board uses our own SVG pieces, gold
-  for White and diamond silver for Black, shows where a piece can go, and
-  has Flip, plus Resign in rated games and Undo on one device. The moves are listed beside the board, and a bot game
+- Frontend: a React opening menu with an original SVG bishop, which
+  hovers over the sign-in screen. Signed-in players play the bot, a friend
+  on the same device, or anyone online. The board uses our own SVG pieces,
+  gold for White and diamond silver for Black, shows where a piece can go,
+  plays a sound for each move, shows the pieces each side has taken,
+  lets you draw arrows and rings with the right mouse button, takes
+  premoves online, and steps back through the moves. It has Flip, plus
+  Resign (with an "Are you sure?") in rated games and Undo on one device.
+  A card at the end of a game shows the result and the new rating. The moves are listed beside the board, and a bot game
   has a chat where KhanalBot answers and reacts to the game. About Us has
   support contacts. The KC icon is our own, and a shared link shows a
   preview card.
@@ -225,6 +241,9 @@ database $21.01), paid from credits.
   profiles, friends and the leaderboard.
 - docs/online-play-decision.md: online games over a WebSocket, chat, and
   how the site is secured.
+- docs/chess-experience-decision.md: puzzles made with Stockfish, review
+  and analysis, a stronger KhanalBot, sounds, settings and deleting an
+  account.
 
 Each record states its own status at the top.
 
@@ -304,7 +323,9 @@ migration command above again.
 4. Rated games, profiles, friends and a leaderboard (done).
 5. Online play between two devices, with chat and Add friend in a match
    (done).
-6. Rematches and clocks (done). Spectators next.
+6. Rematches and clocks (done).
+7. Puzzles, game review, analysis, sounds, premoves and account deletion
+   (done). Spectators and more puzzles next.
 
 ## License
 

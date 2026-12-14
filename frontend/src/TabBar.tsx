@@ -5,9 +5,10 @@ type Tab = { href: string; label: string; icon: Parameters<typeof Icon>[0]["name
 const TABS: Tab[] = [
   { href: "#", label: "Home", icon: "home", match: /^#?$|^#profile$/ },
   { href: "#new", label: "Play", icon: "play", match: /^#new$|^#online$|^#join\// },
+  { href: "#puzzles", label: "Puzzles", icon: "puzzle", match: /^#puzzles/ },
   { href: "#friends", label: "Friends", icon: "friends", match: /^#friends$|^#player\// },
   { href: "#leaderboard", label: "Ranks", icon: "trophy", match: /^#leaderboard$/ },
-  { href: "#more", label: "More", icon: "more", match: /^#more$|^#about$/ },
+  { href: "#more", label: "More", icon: "more", match: /^#more$|^#about$|^#settings$/ },
 ];
 
 // The bar along the bottom once you are signed in, as in a phone app.

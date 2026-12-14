@@ -17,11 +17,17 @@ import Chat, { type ChatMessage } from "./Chat";
 import ConfirmDialog from "./ConfirmDialog";
 import { colorOf, parseFen, squareIndex, squareName, type Color } from "./fen";
 import FriendButton from "./FriendButton";
+import GameOver from "./GameOver";
+import MoveNav from "./MoveNav";
+import { useOpening } from "./opening";
+import { useSettings } from "./settings";
+import { play as playSound } from "./sound";
+import { useEndSound, useMoveSounds } from "./useGameSounds";
 import { timeLeft } from "./clock";
 import { live, useLive, useLiveStatus, type LiveMessage } from "./live";
 import MoveList from "./MoveList";
 import PlayerBar from "./PlayerBar";
-import { after, playOn, REASONS, replay, type Position } from "./positions";
+import { after, material, playOn, REASONS, replay, type Position } from "./positions";
 import PromotionPicker from "./PromotionPicker";
 
 // How long the other player must be gone before you may claim the win.
@@ -31,6 +37,21 @@ const AWAY_BEFORE_CLAIM = 60_000;
 type Line = { id: number; from: number; name: string; text: string };
 
 const side = (color: "white" | "black"): Color => (color === "white" ? "w" : "b");
+
+// Where a piece could go if it were its side's turn: for planning a
+// premove while the other player thinks.
+function premoveTargets(fen: string, from: number): Set<number> {
+  const fields = fen.split(" ");
+  fields[1] = fields[1] === "w" ? "b" : "w";
+  fields[3] = "-";
+  try {
+    const chess = new Chess(fields.join(" "), { skipValidation: true });
+    const moves = chess.moves({ square: squareName(from) as never, verbose: true });
+    return new Set(moves.map((m) => squareIndex(m.to)));
+  } catch {
+    return new Set();
+  }
+}
 
 // A game against another player on another device. Your move shows at
 // once and goes to the server over the live socket; the server checks it
@@ -56,6 +77,13 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
   // When the clock last came from the server, and a tick to redraw it.
   const [clockAt, setClockAt] = useState(0);
   const [tick, setTick] = useState(0);
+  // The move the board shows while you look back; null follows the game.
+  const [view, setView] = useState<number | null>(null);
+  const [premove, setPremove] = useState<{ from: number; to: number } | null>(null);
+  const [overOpen, setOverOpen] = useState(false);
+  const wasPlaying = useRef(false);
+  const lowWarned = useRef(false);
+  const settings = useSettings();
   const lastFlag = useRef(0);
   const status = useLiveStatus();
   // The moves on screen, to tell a new move from a full refresh; null
@@ -101,10 +129,13 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
         if (!alive) return;
         show(found);
         setFlipped(found.black.id === me.id);
-        getPlayer(found.white.id === me.id ? found.black.id : found.white.id).then(
-          (p) => alive && setFriendStatus(p.friend_status),
-          () => {},
-        );
+        const them = found.white.id === me.id ? found.black.id : found.white.id;
+        if (them !== null) {
+          getPlayer(them).then(
+            (p) => alive && setFriendStatus(p.friend_status),
+            () => {},
+          );
+        }
       },
       (error) => {
         if (!alive) return;
@@ -232,12 +263,104 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
 
   const current = history[history.length - 1];
   const chess = useMemo(() => (current ? new Chess(current.fen) : null), [current]);
+  const shownIndex = view === null ? history.length - 1 : Math.min(view, history.length - 1);
+  const onScreen = history[shownIndex];
+  const viewing = shownIndex < history.length - 1;
+  const myTurnNow = !!(chess && myColor && chess.turn() === side(myColor));
 
   const targets = useMemo(() => {
-    if (selected === null || !chess) return new Set<number>();
+    if (selected === null || !chess || !current) return new Set<number>();
+    if (!myTurnNow) return premoveTargets(current.fen, selected);
     const moves = chess.moves({ square: squareName(selected) as never, verbose: true });
     return new Set(moves.map((m) => squareIndex(m.to)));
-  }, [chess, selected]);
+  }, [chess, selected, current, myTurnNow]);
+
+  const sans = useMemo(() => history.map((p) => p.san), [history]);
+  useMoveSounds(sans, shownIndex);
+  const finishedNow = game?.status === "finished";
+  const endSound = !finishedNow || !game ? null : game.winner === null ? "draw" : game.winner === myColor ? "win" : "lose";
+  useEndSound(endSound);
+  const fens = useMemo(() => history.slice(0, shownIndex + 1).map((p) => p.fen), [history, shownIndex]);
+  const opening = useOpening(fens);
+
+  // The end-of-game card opens when a game you are playing ends.
+  useEffect(() => {
+    if (!game) return;
+    if (!finishedNow) {
+      wasPlaying.current = true;
+      return;
+    }
+    setPremove(null);
+    if (!wasPlaying.current) return;
+    wasPlaying.current = false;
+    const timer = setTimeout(() => setOverOpen(true), 450);
+    return () => clearTimeout(timer);
+  }, [finishedNow, game]);
+
+  // A draw offer to you chimes.
+  const offeredToMe = !!game && !!myColor && game.draw_offer !== null && game.draw_offer !== myColor;
+  useEffect(() => {
+    if (offeredToMe) playSound("notify");
+  }, [offeredToMe]);
+
+  // Ten seconds left on your clock: one warning tick.
+  const myMs = game?.clock && myColor ? timeLeft(game.clock, myColor, tick - clockAt) : null;
+  useEffect(() => {
+    if (myMs === null) return;
+    if (myMs > 10_000) lowWarned.current = false;
+    else if (!lowWarned.current && myMs > 0 && game?.status === "playing") {
+      lowWarned.current = true;
+      playSound("lowtime");
+    }
+  }, [myMs, game?.status]);
+
+  const goTo = useCallback(
+    (index: number) => {
+      setView(index >= history.length - 1 ? null : index);
+      setSelected(null);
+    },
+    [history.length],
+  );
+
+  // Send a move over the live socket and show it at once; the server's
+  // answer confirms it or takes it back. False if it is not legal.
+  const sendMove = useCallback(
+    (fen: string, from: number, to: number, slide: boolean, promote?: string): boolean => {
+      const next = new Chess(fen);
+      let move;
+      try {
+        move = next.move({ from: squareName(from), to: squareName(to), promotion: promote });
+      } catch {
+        setSelected(null);
+        return false;
+      }
+      const uci = move.from + move.to + (move.promotion ?? "");
+      const seen = shown.current ?? [];
+      const sent = live.send({ type: "move", game: id, move: uci, ply: seen.length });
+      setSelected(null);
+      if (!sent) {
+        setMessage("Not connected. Wait a moment and try again.");
+        return true;
+      }
+      setHistory((positions) => [...positions, after(move, next.fen(), slide)]);
+      shown.current = [...seen, uci];
+      setPending(true);
+      setMessage("");
+      setConfirmResign(false);
+      return true;
+    },
+    [id],
+  );
+
+  // Your turn has come with a premove waiting: play it if it is legal now
+  // (a pawn reaching the end becomes a queen), or drop it.
+  useEffect(() => {
+    if (!premove || !current || !myTurnNow || pending || game?.status !== "playing" || status !== "open") return;
+    setPremove(null);
+    const lastRank = Math.floor(premove.to / 8);
+    const pawn = parseFen(current.fen).squares[premove.from].toLowerCase() === "p";
+    sendMove(current.fen, premove.from, premove.to, true, pawn && (lastRank === 0 || lastRank === 7) ? "q" : undefined);
+  }, [premove, current, myTurnNow, pending, game?.status, status, sendMove]);
 
   if (missing) {
     return (
@@ -255,52 +378,45 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
     );
   }
 
-  const { squares, turn } = parseFen(current.fen);
+  const { squares: liveSquares, turn } = parseFen(current.fen);
+  const { squares } = parseFen((onScreen ?? current).fen);
   const over = game.status === "finished";
   const myTurn = turn === side(myColor);
-  const locked = over || pending || !myTurn || status !== "open" || promotion !== null;
-  const check = chess.inCheck() ? squares.indexOf(turn === "w" ? "K" : "k") : null;
+  // Waiting for the other player, you may plan a premove instead.
+  const planning = !over && !myTurn && settings.premoves && !viewing && status === "open";
+  const locked = over || pending || (!myTurn && !planning) || status !== "open" || promotion !== null || viewing;
+  const check = chess.inCheck() && !viewing ? liveSquares.indexOf(turn === "w" ? "K" : "k") : null;
 
   function play(from: number, to: number, slide: boolean, promote?: string) {
-    if (!chess) return;
-    const next = new Chess(current.fen);
-    let move;
-    try {
-      move = next.move({ from: squareName(from), to: squareName(to), promotion: promote });
-    } catch {
-      setSelected(null);
-      return;
-    }
-    const uci = move.from + move.to + (move.promotion ?? "");
-    const seen = shown.current ?? [];
-    const sent = live.send({ type: "move", game: id, move: uci, ply: seen.length });
-    setSelected(null);
-    if (!sent) {
-      setMessage("Not connected. Wait a moment and try again.");
-      return;
-    }
-    // Show it now; the server's answer confirms it or takes it back.
-    setHistory((positions) => [...positions, after(move, next.fen(), slide)]);
-    shown.current = [...seen, uci];
-    setPending(true);
-    setMessage("");
-    setConfirmResign(false);
+    if (current) sendMove(current.fen, from, to, slide, promote);
   }
 
   function attempt(from: number, to: number, slide: boolean) {
+    if (planning) {
+      // A premove: kept until your turn, then played if still legal.
+      if (premoveTargets(current.fen, from).has(to)) setPremove({ from, to });
+      setSelected(null);
+      return;
+    }
     const options = chess!.moves({ square: squareName(from) as never, verbose: true });
     const move = options.find((m) => squareIndex(m.to) === to);
     if (!move) {
       setSelected(null);
       return;
     }
-    if (move.promotion) setPromotion({ from, to, slide });
+    if (move.promotion && settings.autoQueen) play(from, to, slide, "q");
+    else if (move.promotion) setPromotion({ from, to, slide });
     else play(from, to, slide);
   }
 
   function onSquare(index: number) {
     if (locked) return;
-    if (colorOf(squares[index]) === turn) {
+    const mine = colorOf(squares[index]) === side(myColor!);
+    if (planning && premove) {
+      setPremove(null);
+      if (!mine) return;
+    }
+    if (mine) {
       setSelected(index === selected ? null : index);
       return;
     }
@@ -319,6 +435,15 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
   }
 
   const names = { white: game.white.display_name, black: game.black.display_name };
+  const mat = material((onScreen ?? current).fen);
+  const takenBy = (color: "white" | "black") => {
+    const c = side(color);
+    return { pieces: mat[c], color: (c === "w" ? "b" : "w") as Color, plus: c === "w" ? mat.diff : -mat.diff };
+  };
+  const opponentGone = opponent.id === null;
+  const review = () => (window.location.hash = `#review/online/${id}`);
+  const overTitle = game.winner === null ? "Draw" : game.winner === myColor ? "You won!" : `${opponent.display_name} wins`;
+  const overTone = game.winner === null ? "draw" : game.winner === myColor ? "win" : "loss";
   const top = flipped ? "white" : "black";
   const bottom = flipped ? "black" : "white";
   const theyOffered = game.draw_offer === theirColor;
@@ -346,11 +471,12 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
     <PlayerBar
       name={names[color]}
       active={!over && turn === side(color)}
-      online={presence[color]}
+      online={opponentGone && color === theirColor ? undefined : presence[color]}
+      taken={takenBy(color)}
       clock={game.clock ? { ms: timeLeft(game.clock, color, tick - clockAt), running: game.clock.running === color } : undefined}
     >
-      {color === theirColor && friendStatus && friendStatus !== "friends" && friendStatus !== "self" && (
-        <FriendButton id={opponent.id} name={opponent.display_name} status={friendStatus} onChange={setFriendStatus} />
+      {color === theirColor && !opponentGone && friendStatus && friendStatus !== "friends" && friendStatus !== "self" && (
+        <FriendButton id={opponent.id!} name={opponent.display_name} status={friendStatus} onChange={setFriendStatus} />
       )}
     </PlayerBar>
   );
@@ -371,14 +497,15 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
           <Board
             squares={squares}
             selected={selected}
-            lastMove={current.lastMove}
-            targets={targets}
+            lastMove={onScreen.lastMove}
+            targets={viewing ? new Set() : targets}
             check={check}
-            glides={current.glides}
-            moveKey={history.length}
+            glides={onScreen.glides}
+            moveKey={shownIndex}
             flipped={flipped}
             disabled={locked}
-            canDrag={(index) => !locked && colorOf(squares[index]) === turn}
+            premove={premove ? [premove.from, premove.to] : null}
+            canDrag={(index) => !locked && colorOf(squares[index]) === side(myColor)}
             onSquare={onSquare}
             onPick={(index) => setSelected(index)}
             onDrop={(from, to) => attempt(from, to, false)}
@@ -399,10 +526,29 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
           )}
         </div>
         {bar(bottom)}
+        <MoveNav index={shownIndex} last={history.length - 1} onGo={goTo} />
       </section>
 
       <section className="side">
         <p className="status" role="status">{statusLine}</p>
+        {opening && (
+          <p className="opening">
+            <b>{opening.eco}</b>
+            {opening.name}
+          </p>
+        )}
+        {viewing && (
+          <p className="viewing-note">
+            Looking back at move {shownIndex}.
+            <button type="button" onClick={() => goTo(history.length - 1)}>Back to the game</button>
+          </p>
+        )}
+        {premove && !over && (
+          <p className="viewing-note">
+            Premove {squareName(premove.from)}–{squareName(premove.to)} is ready.
+            <button type="button" onClick={() => setPremove(null)}>Cancel</button>
+          </p>
+        )}
         {over && myChange !== null && (
           <p className="rating-note">
             Rating {game[myColor].rating} ({myChange >= 0 ? "+" : ""}{myChange})
@@ -455,7 +601,7 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
             <button
               type="button"
               className="action-new"
-              disabled={rematchBusy || (rematch !== null && !theyAskedRematch)}
+              disabled={opponentGone || rematchBusy || (rematch !== null && !theyAskedRematch)}
               onClick={() => void onRematch()}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 4v5h-5M20 12a8 8 0 0 1-14 5.3M4 20v-5h5" /></svg>
@@ -498,7 +644,26 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
             onCancel={() => setConfirmResign(false)}
           />
         )}
-        <MoveList moves={history.slice(1).map((p) => p.san ?? "")} />
+        {over && (
+          <button type="button" className="btn review-btn" onClick={review}>
+            Review this game
+          </button>
+        )}
+        <MoveList moves={history.slice(1).map((p) => p.san ?? "")} current={shownIndex - 1} onPick={(i) => goTo(i + 1)} />
+        {overOpen && over && (
+          <GameOver
+            title={overTitle}
+            reason={REASONS[game.reason ?? ""] ?? "Game over"}
+            rating={myChange !== null ? `Rating ${game[myColor].rating} (${myChange >= 0 ? "+" : ""}${myChange})` : undefined}
+            tone={overTone}
+            onClose={() => setOverOpen(false)}
+            actions={[
+              ...(opponentGone ? [] : [{ label: theyAskedRematch ? "Accept rematch" : "Rematch", primary: true, onClick: () => { setOverOpen(false); void onRematch(); } }]),
+              { label: "Review game", onClick: review },
+              { label: "New opponent", onClick: () => (window.location.hash = "#new") },
+            ]}
+          />
+        )}
         <Chat
           messages={lines}
           playerName={me.display_name}
