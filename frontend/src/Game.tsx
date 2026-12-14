@@ -10,6 +10,7 @@ import {
   type ServerGame,
 } from "./api";
 import Board from "./Board";
+import ConfirmDialog from "./ConfirmDialog";
 import Chat, { type ChatMessage } from "./Chat";
 import { colorOf, parseFen, squareIndex, squareName, START_FEN, type Color } from "./fen";
 import MoveList from "./MoveList";
@@ -263,20 +264,15 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
     }
   }
 
-  // Give up a rated game: it counts as a loss. The first press asks.
+  // Give up a rated game: it counts as a loss. The dialog asks first;
+  // then the game is over and you go back home.
   async function resign() {
-    if (gameId === null || gameOver || thinking) return;
-    if (!confirmResign) {
-      setConfirmResign(true);
-      return;
-    }
     setConfirmResign(false);
+    if (gameId === null || gameOver || thinking) return;
     setThinking(true);
     try {
-      const game = await resignGame(gameId);
-      setEnded(serverOutcome(game));
-      setRating(ratingNote(game));
-      say("bot", botLine("bot-wins"));
+      await resignGame(gameId);
+      window.location.hash = "#";
     } catch (error) {
       setMessage(
         error instanceof ApiError && error.status === 401
@@ -393,12 +389,11 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
           {mode === "bot" ? (
             <button
               type="button"
-              className={confirmResign ? "action-confirm" : undefined}
-              onClick={() => void resign()}
+              onClick={() => setConfirmResign(true)}
               disabled={gameId === null || gameOver || thinking || loading}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
-              {confirmResign ? "Sure?" : "Resign"}
+              Resign
             </button>
           ) : (
             <button type="button" onClick={undo} disabled={!undoLength()}>
@@ -407,6 +402,16 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
             </button>
           )}
         </nav>
+        {confirmResign && (
+          <ConfirmDialog
+            title="Resign?"
+            text="Are you sure you want to resign? It counts as a loss and moves your rating."
+            confirm="Resign"
+            cancel="Keep playing"
+            onConfirm={() => void resign()}
+            onCancel={() => setConfirmResign(false)}
+          />
+        )}
         <MoveList moves={history.slice(1).map((p) => p.san ?? "")} />
         {mode === "bot" && <Chat messages={chat} playerName={playerName} onSend={sendChat} />}
       </section>

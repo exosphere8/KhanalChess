@@ -221,7 +221,7 @@ describe("Game against the bot", () => {
     expect(screen.getByText("Rating 1184 (-16)")).toBeTruthy();
   });
 
-  it("asks before resigning, and has no undo", async () => {
+  it("asks before resigning, then goes home; no undo", async () => {
     const fetchMock = fakeServer({
       "GET /games/current": { body: { game: game() } },
       "POST /games/1/resign": {
@@ -232,11 +232,18 @@ describe("Game against the bot", () => {
     const resign = await screen.findByRole("button", { name: "Resign" });
     await waitFor(() => expect((resign as HTMLButtonElement).disabled).toBe(false));
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    window.location.hash = "#play";
     fireEvent.click(resign);
+    const dialog = screen.getByRole("alertdialog", { name: "Resign?" });
+    expect(within(dialog).getByText(/Are you sure you want to resign\?/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep playing" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(callsTo(fetchMock, "POST", "/games/1/resign")).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Sure?" }));
-    await screen.findByText("Resignation: KhanalBot wins");
-    expect(screen.getByText("Rating 1184 (-16)")).toBeTruthy();
+
+    fireEvent.click(resign);
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Resign" }));
+    await waitFor(() => expect(window.location.hash).toBe(""));
+    expect(callsTo(fetchMock, "POST", "/games/1/resign")).toHaveLength(1);
   });
 
   it("warns that a new game counts as a loss", async () => {

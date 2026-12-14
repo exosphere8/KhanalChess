@@ -184,15 +184,22 @@ describe("An online game", () => {
     expect(socket.sent).toContainEqual({ type: "draw", game: 3, action: "accept" });
   });
 
-  it("asks before resigning", async () => {
+  it("asks before resigning, then goes home", async () => {
     setup();
     const socket = await connect();
+    window.location.hash = "#online/3";
     render(<OnlineGame id={3} me={ME} />);
     await screen.findByText("Your move");
     fireEvent.click(screen.getByRole("button", { name: "Resign" }));
+    expect(screen.getByRole("alertdialog", { name: "Resign?" })).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(socket.sent.some((m) => m.type === "resign")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Sure?" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Resign" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Resign" }));
     expect(socket.sent).toContainEqual({ type: "resign", game: 3 });
+    expect(window.location.hash).toBe("");
   });
 
   it("shows the result and your new rating", async () => {
