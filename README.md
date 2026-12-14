@@ -38,8 +38,9 @@ on AWS in Sydney.
   /games/{id}/resign, GET /games/current). The bot is a small alpha-beta
   search on python-chess, capped at 1.5 seconds a move.
 - Online play: challenge a friend or send a link (with a QR code), then
-  play live over a WebSocket: moves, chat, draw offers, resign, who is
-  online, and "your move" news on any screen. The server checks every
+  play live over a WebSocket: moves, chat, draw offers, resign, rematch
+  with the colours swapped, who is online, and "your move" news on any
+  screen. The server checks every
   move and both ratings move. Origin and session checks, rate limits,
   cleaned chat that is never stored, and strict browser security headers
   (see docs/online-play-decision.md).
@@ -48,12 +49,14 @@ on AWS in Sydney.
   search by name; friend requests; and a leaderboard. All for signed-in
   players only.
 - Frontend: a React opening menu with an original SVG bishop. Signed-out
-  players are asked to sign in with Google; signed-in players play the bot
+  players are greeted by the battle unicorn, our animated mascot, and
+  asked to sign in with Google; signed-in players play the bot
   or a friend on the same device. The board uses our own SVG pieces, gold
   for White and diamond silver for Black, shows where a piece can go, and
   has Flip, plus Resign in rated games and Undo on one device. The moves are listed beside the board, and a bot game
   has a chat where KhanalBot answers and reacts to the game. About Us has
-  support contacts. The KC icon is our own.
+  support contacts. The KC icon is our own, and a shared link shows a
+  preview card.
 - Delivery: every merge to main publishes the API and frontend images and
   deploys both to AWS (see The pipeline).
 
@@ -235,7 +238,18 @@ ruff check .
 
 The database tests skip when no database is reachable, so a plain pytest
 run stays green on a laptop. Skipped tests prove nothing, so run them
-against a database before trusting the result.
+against a database before trusting the result. A throwaway PostgreSQL,
+the same as CI's, on port 5433 so it never meets the compose one:
+
+```powershell
+docker run --rm -d --name kc-test -p 5433:5432 -e POSTGRES_PASSWORD=kc_test postgres:17
+$env:DATABASE_URL = "postgresql://postgres:kc_test@localhost:5433/postgres"
+pytest -q
+docker stop kc-test
+```
+
+Close the terminal (or run `Remove-Item Env:DATABASE_URL`) afterwards, so
+later commands do not reach for the stopped database.
 
 API and database:
 
@@ -267,6 +281,14 @@ npm run dev
 The dev server runs at localhost:5173. Use npm run lint, npm test and
 npm run build for the other checks.
 
+To try online play on one computer, open the site in a normal window and
+in a private window, and sign in with two different Google accounts (both
+must be test users of the OAuth client). Challenge one from the other, or
+make a link and open it in the other window. The API only accepts the
+live socket from FRONTEND_URL, which is http://localhost:5173 unless .env
+says otherwise. After pulling changes that add a migration, run the
+migration command above again.
+
 ## Roadmap
 
 1. Move the API, the database and the frontend to AWS with Terraform
@@ -276,7 +298,7 @@ npm run build for the other checks.
 4. Rated games, profiles, friends and a leaderboard (done).
 5. Online play between two devices, with chat and Add friend in a match
    (done).
-6. Clocks, spectators and rematches.
+6. Rematches (done). Clocks and spectators next.
 
 ## License
 
