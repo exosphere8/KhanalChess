@@ -43,6 +43,11 @@ Option 3, behind sign-in:
    in frontend/src/quips.ts. Nothing is sent to a server or an AI. A game
    on one device has no chat: both players sit at the same screen. Chat
    between people on different devices comes with online play.
+10. Updated 2026-12-14: POST /bot/move also takes the player's move. The
+   server checks it, plays it and answers with the bot's reply, so a turn
+   is one request instead of two. The answer names the player's move
+   (played) and has no bot move when the player's move ended the game.
+   Without a move, the bot moves first, for players who choose Black.
 
 ## Reasons
 

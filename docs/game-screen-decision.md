@@ -62,3 +62,22 @@ Built on 2026-12-13. Tested with Vitest (menu to game and back, a legal
 move, an illegal move, an unreachable server) and by hand against a local
 API: e4 e5, an illegal king move rejected, and Scholar's mate ending in
 Game over.
+
+## Update 2026-12-14: a smoother board
+
+Players found the board slow and wanted to see where a piece can go.
+
+- The frontend now uses chess.js (1.4.0, BSD-2-Clause, no dependencies)
+  to show a move the moment it is made, mark where the selected piece can
+  go (a dot on an empty square, a ring on a piece it can take), glow red
+  under a king in check, and ask which piece a promoting pawn becomes.
+- The server is still the judge: every move is sent to POST /move or POST
+  /bot/move, and the board steps back if the server refuses it or cannot
+  be reached.
+- Pieces slide to their square in 160 ms with a GPU transform, and can be
+  dragged as well as clicked.
+- New game opens a panel: against the bot, pick the level and play White,
+  Black or a random colour; a game in progress asks before it ends.
+- Text is Source Sans 3 and Lora italic, as on my website; the cursive font
+  is kept for titles, names and the main button.
+

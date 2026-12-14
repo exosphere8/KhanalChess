@@ -6,60 +6,62 @@ import type { Color } from "./fen";
 
 export type PieceType = "k" | "q" | "r" | "b" | "n" | "p";
 
-const BASE = <rect x="10.5" y="33.5" width="24" height="5" rx="2" />;
+// Slim Staunton-like proportions: narrow bodies on a small base, so the
+// pieces sit lightly on their squares.
+const BASE = <rect x="13.5" y="34" width="18" height="4" rx="1.6" />;
 
 const SHAPES: Record<PieceType, (detail: string) => ReactNode> = {
   p: () => (
     <>
-      <circle cx="22.5" cy="13" r="5" />
-      <rect x="17" y="18.5" width="11" height="3" rx="1.5" />
-      <path d="M18.5 21.5c0 5.5-2.5 8.5-5 12h18c-2.5-3.5-5-6.5-5-12z" />
+      <circle cx="22.5" cy="14" r="4" />
+      <rect x="18.7" y="18.4" width="7.6" height="2.2" rx="1.1" />
+      <path d="M19.8 20.6c0 5.2-1.6 8.5-3.8 13.4h13c-2.2-4.9-3.8-8.2-3.8-13.4z" />
       {BASE}
     </>
   ),
   r: () => (
     <>
-      <path d="M12 9h4.5v3.5H20V9h5v3.5h3.5V9H33v7H12z" />
-      <path d="M14 16h17l-1.5 3h-14z" />
-      <rect x="16" y="19" width="13" height="11" />
-      <path d="M15.5 30h14l2 3.5h-18z" />
+      <path d="M15.5 9.5h3v2.6h2.6V9.5h2.8v2.6h2.6V9.5h3v6h-14z" />
+      <path d="M16.5 15.5h12l-1.2 2.4h-9.6z" />
+      <rect x="18" y="17.9" width="9" height="11.4" />
+      <path d="M17.2 29.3h10.6l1.4 4.7h-13.4z" />
       {BASE}
     </>
   ),
   n: (detail) => (
     <>
-      <path d="M14 33.5c0-6.5 3-9.5 6-12-2.5.5-4.5 1.5-6.5 3L11 21.5c2-4.5 5-9 10-11l.5-3.5 3 3c5.5 1 8.5 6.5 8.5 13 0 4-1 7-2 10.5z" />
-      <circle cx="20" cy="15" r="1.3" fill={detail} stroke="none" />
+      <path d="M17 34c0-5.8 2.2-8.8 5-11.2-2 .5-3.7 1.4-5.3 2.8l-1.9-2.8c1.6-4 4.2-7.8 8.2-9.6l.6-3.2 2.4 2.7c4.6 1.2 7 6.2 7 11.8 0 3.6-.8 6.4-1.7 9.5z" />
+      <circle cx="22.3" cy="15.4" r="1.1" fill={detail} stroke="none" />
       {BASE}
     </>
   ),
   b: (detail) => (
     <>
-      <circle cx="22.5" cy="7.5" r="2.5" />
-      <path d="M22.5 10c5.5 3.5 8.5 8 8.5 11.5S27.5 27.5 22.5 28C17.5 27.5 14 25 14 21.5S17 13.5 22.5 10z" />
-      <path d="M25.5 15 21 20.5" stroke={detail} strokeWidth="2" />
-      <rect x="16.5" y="28" width="12" height="2.5" rx="1.2" />
-      <path d="M18.5 30.5h8l1.5 3h-11z" />
+      <circle cx="22.5" cy="8" r="2.1" />
+      <path d="M22.5 10.2c4.3 3.1 6.6 7 6.6 10.2s-2.8 5.6-6.6 6.1c-3.8-.5-6.6-2.9-6.6-6.1s2.3-7.1 6.6-10.2z" />
+      <path d="M24.8 15.2 21.2 19.6" stroke={detail} strokeWidth="1.6" />
+      <rect x="18" y="26.6" width="9" height="2.2" rx="1.1" />
+      <path d="M19.4 28.8h6.2l1.8 5.2h-9.8z" />
       {BASE}
     </>
   ),
   q: () => (
     <>
-      {[[11, 13], [16.75, 10.5], [22.5, 9.5], [28.25, 10.5], [34, 13]].map(([cx, cy]) => (
-        <circle key={cx} cx={cx} cy={cy} r="1.9" />
+      {[[14, 13.2], [18.3, 11], [22.5, 10.2], [26.7, 11], [31, 13.2]].map(([cx, cy]) => (
+        <circle key={cx} cx={cx} cy={cy} r="1.5" />
       ))}
-      <path d="M11 15l3.5 10 2.25-12.5 2.75 11.5 3-12.5 3 12.5 2.75-11.5L30.5 25 34 15l-2.5 14h-18z" />
-      <rect x="13" y="29" width="19" height="2.5" rx="1.2" />
-      <path d="M14 31.5h17l1 2h-19z" />
+      <path d="M14 14.8l2.9 9.2 1.6-11.2 2.3 10.4 1.7-11.4 1.7 11.4 2.3-10.4 1.6 11.2 2.9-9.2-2.2 13h-12.6z" />
+      <rect x="16.2" y="27.8" width="12.6" height="2.2" rx="1.1" />
+      <path d="M17 30h11l1.4 4h-13.8z" />
       {BASE}
     </>
   ),
   k: () => (
     <>
-      <path d="M21.25 4h2.5v2.75h2.75v2.5h-2.75V12.5h-2.5V9.25H18.5v-2.5h2.75z" />
-      <path d="M22.5 12.5c-5.5 0-10.5 2.5-10.5 7.5 0 4 2.5 7 3.5 9h14c1-2 3.5-5 3.5-9 0-5-5-7.5-10.5-7.5z" />
-      <rect x="14.5" y="29" width="16" height="2.5" rx="1.2" />
-      <path d="M15 31.5h15l1 2H14z" />
+      <path d="M21.5 4.5h2v2.4h2.4v2h-2.4V12.6h-2V8.9h-2.4v-2h2.4z" />
+      <path d="M22.5 12.6c-4.4 0-8.2 2.2-8.2 6.4 0 3.4 2 5.9 2.8 8.6h10.8c.8-2.7 2.8-5.2 2.8-8.6 0-4.2-3.8-6.4-8.2-6.4z" />
+      <rect x="17" y="27.6" width="11" height="2.2" rx="1.1" />
+      <path d="M17.6 29.8h9.8l1.4 4.2h-12.6z" />
       {BASE}
     </>
   ),
@@ -96,7 +98,7 @@ export default function Piece({ type, color }: { type: PieceType; color: Color }
   const { fill, stroke, detail } = COLORS[color];
   return (
     <svg className="piece" viewBox="0 0 45 45" aria-hidden="true" focusable="false">
-      <g fill={fill} stroke={stroke} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
+      <g fill={fill} stroke={stroke} strokeWidth="1.1" strokeLinejoin="round" strokeLinecap="round">
         {SHAPES[type](detail)}
       </g>
     </svg>
