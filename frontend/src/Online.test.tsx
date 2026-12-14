@@ -35,6 +35,7 @@ const challenge = (over: Partial<Challenge> = {}): Challenge => ({
   status: "open",
   game_id: null,
   created_at: "2026-12-14T00:00:00Z",
+  rematch_of: null,
   ...over,
 });
 
@@ -206,6 +207,77 @@ describe("An online game", () => {
     expect(screen.getByText("Rating 1184 (-16)")).toBeTruthy();
   });
 
+  const resigned = { status: "finished" as const, winner: "black" as const, reason: "resignation" };
+
+  it("asks for a rematch and opens the new game when it is accepted", async () => {
+    const asked = challenge({ challenger: { ...ME, rating: 1184 }, opponent: ANN, color: "black", rematch_of: 3 });
+    const fetchMock = fakeServer({
+      "GET /online-games/3": { body: game(resigned) },
+      "GET /users/9": { body: { ...ANN, wins: 0, losses: 0, draws: 0, friend_status: "friends" } },
+      "GET /challenges": { body: { incoming: [], outgoing: [] } },
+      "POST /online-games/3/rematch": { body: { challenge: asked } },
+    });
+    const socket = await connect();
+    render(<OnlineGame id={3} me={ME} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Rematch" }));
+    expect(await screen.findByText("Rematch asked. Waiting for Ann Example.")).toBeTruthy();
+    expect(callsTo(fetchMock, "POST", "/online-games/3/rematch")).toHaveLength(1);
+    expect((screen.getByRole("button", { name: "Rematch asked" }) as HTMLButtonElement).disabled).toBe(true);
+
+    await serverSays(socket, { type: "challenge_accepted", code: asked.code, game: game({ id: 31 }), by: ANN });
+    expect(window.location.hash).toBe("#online/31");
+  });
+
+  it("shows the other player's rematch and accepts it", async () => {
+    fakeServer({
+      "GET /online-games/3": { body: game(resigned) },
+      "GET /users/9": { body: { ...ANN, wins: 0, losses: 0, draws: 0, friend_status: "friends" } },
+      "GET /challenges": { body: { incoming: [], outgoing: [] } },
+      "POST /online-games/3/rematch": { body: { game: game({ id: 32 }) } },
+    });
+    const socket = await connect();
+    render(<OnlineGame id={3} me={ME} />);
+    await screen.findByRole("button", { name: "Rematch" });
+    await serverSays(socket, { type: "challenge", challenge: challenge({ rematch_of: 3 }) });
+    expect(screen.getByText("Ann Example wants a rematch.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Accept rematch" }));
+    await waitFor(() => expect(window.location.hash).toBe("#online/32"));
+  });
+
+  it("finds a rematch asked while the game was closed, and declines it", async () => {
+    const fetchMock = fakeServer({
+      "GET /online-games/3": { body: game(resigned) },
+      "GET /users/9": { body: { ...ANN, wins: 0, losses: 0, draws: 0, friend_status: "friends" } },
+      "GET /challenges": { body: { incoming: [challenge({ rematch_of: 3 })], outgoing: [] } },
+      "DELETE /challenges/abcdefghijklmnop": { status: 204 },
+    });
+    await connect();
+    render(<OnlineGame id={3} me={ME} />);
+    expect(await screen.findByText("Ann Example wants a rematch.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    await waitFor(() => expect(callsTo(fetchMock, "DELETE", "/challenges/abcdefghijklmnop")).toHaveLength(1));
+    expect(screen.getByRole("button", { name: "Rematch" })).toBeTruthy();
+  });
+
+  it("says when the other player declines your rematch", async () => {
+    fakeServer({
+      "GET /online-games/3": { body: game(resigned) },
+      "GET /users/9": { body: { ...ANN, wins: 0, losses: 0, draws: 0, friend_status: "friends" } },
+      "GET /challenges": {
+        body: { incoming: [], outgoing: [challenge({ challenger: { ...ME, rating: 1184 }, opponent: ANN, rematch_of: 3 })] },
+      },
+    });
+    const socket = await connect();
+    render(<OnlineGame id={3} me={ME} />);
+    await screen.findByText("Rematch asked. Waiting for Ann Example.");
+    await serverSays(socket, {
+      type: "challenge_closed",
+      challenge: challenge({ challenger: { ...ME, rating: 1184 }, opponent: ANN, rematch_of: 3, status: "declined" }),
+    });
+    expect(screen.getByText("Ann Example declined the rematch.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Rematch" })).toBeTruthy();
+  });
+
   it("shows who is online and lets you add the opponent as a friend", async () => {
     setup();
     const socket = await connect();
@@ -288,6 +360,15 @@ describe("Live news", () => {
     expect(screen.getByText("Ann Example challenges you to a game.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     await waitFor(() => expect(window.location.hash).toBe("#online/30"));
+  });
+
+  it("leaves a rematch to the game screen it belongs to", async () => {
+    const socket = await connect();
+    render(<Notices me={ME} hash="#online/3" />);
+    await serverSays(socket, { type: "challenge", challenge: challenge({ rematch_of: 3 }) });
+    expect(screen.queryByText("Ann Example wants a rematch.")).toBeNull();
+    await serverSays(socket, { type: "challenge", challenge: challenge({ code: "zzzzzzzzzzzzzzzz", rematch_of: 4 }) });
+    expect(screen.getByText("Ann Example wants a rematch.")).toBeTruthy();
   });
 
   it("says when it is your move in a game you are not looking at", async () => {

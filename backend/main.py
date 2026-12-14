@@ -354,6 +354,26 @@ async def close_challenge(code: str, request: Request):
     return Response(status_code=204)
 
 
+@app.post("/online-games/{game_id}/rematch")
+async def rematch(game_id: int, request: Request):
+    """Ask for a rematch, or accept the one the other player asked for."""
+    user = await run_in_threadpool(signed_in_user, request)
+    try:
+        kind, result, them, code = await run_in_threadpool(
+            online.rematch, user["id"], game_id
+        )
+    except online.OnlineError as error:
+        raise _online_error(error) from None
+    if kind == "game":
+        await live.hub.send_user(
+            them,
+            {"type": "challenge_accepted", "code": code, "game": result, "by": user},
+        )
+    else:
+        await live.hub.send_user(them, {"type": "challenge", "challenge": result})
+    return {kind: result}
+
+
 @app.get("/online-games")
 def online_games(request: Request):
     user = signed_in_user(request)

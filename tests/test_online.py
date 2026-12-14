@@ -264,6 +264,53 @@ def test_draw_by_agreement(game):
     assert over["white_change"] == 0
 
 
+def test_rematch_swaps_colours_and_needs_no_friendship(game, make_player):
+    white, black, started = game
+    path = f"/online-games/{started['id']}/rematch"
+    early = client.post(path, headers=white.headers)
+    assert early.status_code == 400
+    online.resign(white.id, started["id"])
+
+    stranger = make_player("Stranger")
+    assert client.post(path, headers=stranger.headers).status_code == 404
+
+    asked = client.post(path, headers=white.headers)
+    assert asked.status_code == 200
+    challenge = asked.json()["challenge"]
+    assert challenge["opponent"]["id"] == black.id
+    assert challenge["color"] == "black"
+    assert challenge["rematch_of"] == started["id"]
+    # Asking twice gives the same challenge.
+    again = client.post(path, headers=white.headers).json()["challenge"]
+    assert again["code"] == challenge["code"]
+
+    # Pressing Rematch too accepts: the new game starts, colours swapped.
+    with white.socket() as w:
+        receive(w, "hello")
+        answer = client.post(path, headers=black.headers)
+        new = answer.json()["game"]
+        assert (new["white"]["id"], new["black"]["id"]) == (black.id, white.id)
+        note = receive(w, "challenge_accepted")
+        assert note["code"] == challenge["code"]
+        assert note["game"]["id"] == new["id"]
+    assert client.get(f"/challenges/{challenge['code']}", headers=white.headers).json()[
+        "status"
+    ] == "accepted"
+
+
+def test_a_rematch_reaches_the_other_player(game):
+    white, black, started = game
+    online.resign(black.id, started["id"])
+    with black.socket() as b:
+        receive(b, "hello")
+        client.post(f"/online-games/{started['id']}/rematch", headers=white.headers)
+        note = receive(b, "challenge")
+        assert note["challenge"]["rematch_of"] == started["id"]
+        code = note["challenge"]["code"]
+    accepted = client.post(f"/challenges/{code}/accept", headers=black.headers)
+    assert accepted.status_code == 200
+
+
 def test_a_move_answers_a_draw_offer(game):
     white, black, started = game
     online.draw(black.id, started["id"], "offer")

@@ -31,6 +31,10 @@ anyone can send.
    by the rules, by resignation, by a draw both agree to, or when a
    player has been gone for a minute and the other claims the win.
 5. Add friend sits next to the opponent's name in a match.
+6. Rematch after a game asks the other player for a new game with the
+   colours swapped. It is the one challenge that needs no friendship,
+   because the two have just played. If both press Rematch, the second
+   press accepts the first, so they land in the same new game.
 
 ## Security
 

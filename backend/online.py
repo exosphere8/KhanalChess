@@ -52,7 +52,7 @@ def _person(conn, user_id: int | None) -> dict | None:
 
 CHALLENGE_COLUMNS = (
     "id, code, challenger_id, opponent_id, challenger_color, status, game_id,"
-    " created_at"
+    " created_at, rematch_of"
 )
 OPEN = f"status = 'open' AND created_at > now() - interval '{CHALLENGE_LIFETIME}'"
 
@@ -72,6 +72,7 @@ def _challenge_view(conn, row) -> dict:
         "status": row[5],
         "game_id": row[6],
         "created_at": row[7].isoformat(),
+        "rematch_of": row[8],
     }
 
 
@@ -151,28 +152,83 @@ def accept_challenge(me: int, code: str) -> tuple[dict, int]:
         row = _challenge_row(conn, f"code = %s AND {OPEN} FOR UPDATE", (code,))
         if row is None:
             raise OnlineError(404, "this challenge is no longer open")
-        challenge_id, _, challenger, opponent, color = row[:5]
-        if opponent is not None and opponent != me:
+        if row[3] is not None and row[3] != me:
             raise OnlineError(404, "this challenge is no longer open")
-        if challenger == me:
+        if row[2] == me:
             raise OnlineError(400, "you cannot accept your own challenge")
-        for user_id in (me, challenger):
-            if _active_games(conn, user_id) >= MAX_ACTIVE_GAMES:
-                raise OnlineError(429, "too many games are being played at once")
-        if color == "random":
-            color = secrets.choice(COLORS)
-        white, black = (challenger, me) if color == "white" else (me, challenger)
-        game_id = conn.execute(
-            "INSERT INTO online_games (white_id, black_id)"
-            " VALUES (%s, %s) RETURNING id",
-            (white, black),
-        ).fetchone()[0]
+        return _start_game(conn, row, me), row[2]
+
+
+def _start_game(conn, row, me: int) -> dict:
+    """Start the game of an open challenge (row, locked) that me accepts."""
+    challenge_id, _, challenger, _, color = row[:5]
+    for user_id in (me, challenger):
+        if _active_games(conn, user_id) >= MAX_ACTIVE_GAMES:
+            raise OnlineError(429, "too many games are being played at once")
+    if color == "random":
+        color = secrets.choice(COLORS)
+    white, black = (challenger, me) if color == "white" else (me, challenger)
+    game_id = conn.execute(
+        "INSERT INTO online_games (white_id, black_id)"
+        " VALUES (%s, %s) RETURNING id",
+        (white, black),
+    ).fetchone()[0]
+    conn.execute(
+        "UPDATE challenges SET status = 'accepted', game_id = %s,"
+        " opponent_id = %s WHERE id = %s",
+        (game_id, me, challenge_id),
+    )
+    return _game_view(conn, _game_row(conn, "id = %s", (game_id,)))
+
+
+def rematch(me: int, game_id: int) -> tuple[str, dict, int, str]:
+    """Ask for a rematch after a finished game, with the colours swapped.
+
+    If the other player already asked, this accepts and the new game
+    starts. Returns what happened ("challenge" or "game"), the challenge
+    or game, the other player, and the challenge's code."""
+    with connect() as conn, conn.transaction():
+        row = _game_row(conn, "id = %s", (game_id,))
+        if row is None:
+            raise OnlineError(404, "no such game")
+        my_color = _my_color(row, me)
+        them = row[2] if my_color == "white" else row[1]
+        # Both players, in id order, so two rematch presses cannot cross.
         conn.execute(
-            "UPDATE challenges SET status = 'accepted', game_id = %s,"
-            " opponent_id = %s WHERE id = %s",
-            (game_id, me, challenge_id),
+            "SELECT 1 FROM users WHERE id IN (%s, %s) ORDER BY id FOR UPDATE",
+            (me, them),
         )
-        return _game_view(conn, _game_row(conn, "id = %s", (game_id,))), challenger
+        row = _game_row(conn, "id = %s", (game_id,))
+        if row[4] != "finished":
+            raise OnlineError(400, "the game is still being played")
+        theirs = _challenge_row(
+            conn,
+            f"rematch_of = %s AND challenger_id = %s AND {OPEN} FOR UPDATE",
+            (game_id, them),
+        )
+        if theirs is not None:
+            return "game", _start_game(conn, theirs, me), them, theirs[1]
+        mine = _challenge_row(
+            conn,
+            f"rematch_of = %s AND challenger_id = %s AND {OPEN}",
+            (game_id, me),
+        )
+        if mine is not None:
+            return "challenge", _challenge_view(conn, mine), them, mine[1]
+        waiting = conn.execute(
+            f"SELECT count(*) FROM challenges WHERE challenger_id = %s AND {OPEN}",
+            (me,),
+        ).fetchone()[0]
+        if waiting >= MAX_OPEN_CHALLENGES:
+            raise OnlineError(429, "too many challenges are waiting for an answer")
+        color = "black" if my_color == "white" else "white"
+        row = conn.execute(
+            "INSERT INTO challenges"
+            " (code, challenger_id, opponent_id, challenger_color, rematch_of)"
+            f" VALUES (%s, %s, %s, %s, %s) RETURNING {CHALLENGE_COLUMNS}",
+            (secrets.token_urlsafe(12), me, them, color, game_id),
+        ).fetchone()
+        return "challenge", _challenge_view(conn, row), them, row[1]
 
 
 def close_challenge(me: int, code: str) -> tuple[dict, int | None]:

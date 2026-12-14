@@ -64,7 +64,8 @@ export type OnlineGame = {
 export type ChallengeColor = "white" | "black" | "random";
 
 // A challenge to a friend (opponent set) or an open link (opponent null).
-// color is the challenger's.
+// color is the challenger's. rematch_of is the finished game a rematch was
+// asked from.
 export type Challenge = {
   code: string;
   challenger: Person;
@@ -73,6 +74,7 @@ export type Challenge = {
   status: "open" | "accepted" | "declined" | "cancelled" | "expired";
   game_id: number | null;
   created_at: string;
+  rematch_of: number | null;
 };
 
 export type FriendLists = { friends: Friend[]; incoming: Friend[]; outgoing: Friend[] };
@@ -153,6 +155,10 @@ export const closeChallenge = (code: string) =>
   call<void>(`/challenges/${encodeURIComponent(code)}`, { method: "DELETE" });
 export const getOnlineGames = () => call<{ games: OnlineGame[] }>("/online-games");
 export const getOnlineGame = (id: number) => call<OnlineGame>(`/online-games/${id}`);
+// Ask for a rematch, or accept the one already asked: the answer is the
+// waiting challenge or the new game.
+export const askRematch = (id: number) =>
+  call<{ challenge?: Challenge; game?: OnlineGame }>(`/online-games/${id}/rematch`, post());
 
 // The link that opens a challenge.
 export const challengeLink = (code: string) => `${window.location.origin}/#join/${code}`;

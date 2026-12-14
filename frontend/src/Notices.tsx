@@ -24,10 +24,14 @@ export default function Notices({ me, hash }: { me: User; hash: string }) {
     (msg: LiveMessage) => {
       if (msg.type === "challenge") {
         const c = msg.challenge as Challenge;
+        // The game screen shows its own rematch offer.
+        if (c.rematch_of !== null && hash === `#online/${c.rematch_of}`) return;
         const key = `c-${c.code}`;
         push({
           key,
-          text: `${c.challenger.display_name} challenges you to a game.`,
+          text: c.rematch_of !== null
+            ? `${c.challenger.display_name} wants a rematch.`
+            : `${c.challenger.display_name} challenges you to a game.`,
           actions: [
             {
               label: "Accept",

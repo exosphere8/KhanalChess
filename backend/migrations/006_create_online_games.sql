@@ -26,7 +26,8 @@ CREATE INDEX online_games_black_idx ON online_games (black_id);
 
 -- A challenge to a friend (opponent_id set) or an open link that any
 -- signed-in player may accept (opponent_id NULL). code is the random part
--- of the link.
+-- of the link. rematch_of is the finished game a rematch was asked from;
+-- the two players of that game need not be friends.
 CREATE TABLE challenges (
     id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     code             text NOT NULL UNIQUE,
@@ -37,6 +38,7 @@ CREATE TABLE challenges (
     status           text NOT NULL DEFAULT 'open'
                      CHECK (status IN ('open', 'accepted', 'declined', 'cancelled')),
     game_id          bigint REFERENCES online_games (id) ON DELETE SET NULL,
+    rematch_of       bigint REFERENCES online_games (id) ON DELETE SET NULL,
     created_at       timestamptz NOT NULL DEFAULT now(),
     CHECK (challenger_id <> opponent_id)
 );

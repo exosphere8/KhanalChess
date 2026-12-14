@@ -2,8 +2,12 @@ import { Chess } from "chess.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
+  askRematch,
+  closeChallenge,
+  getChallenges,
   getOnlineGame,
   getPlayer,
+  type Challenge,
   type FriendStatus,
   type OnlineGame as Game,
   type User,
@@ -44,6 +48,9 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
   const [chat, setChat] = useState<Line[]>([]);
   const [confirmResign, setConfirmResign] = useState(false);
   const [friendStatus, setFriendStatus] = useState<FriendStatus | null>(null);
+  // The open rematch for this game, asked by either player.
+  const [rematch, setRematch] = useState<Challenge | null>(null);
+  const [rematchBusy, setRematchBusy] = useState(false);
   const status = useLiveStatus();
   // The moves on screen, to tell a new move from a full refresh; null
   // until the first state arrives.
@@ -103,8 +110,39 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
     };
   }, [id, me.id, show]);
 
+  // After the game, pick up a rematch asked while this screen was closed.
+  const finished = game?.status === "finished";
+  useEffect(() => {
+    if (!finished) return;
+    let alive = true;
+    getChallenges().then(
+      ({ incoming, outgoing }) => {
+        const open = [...incoming, ...outgoing].find((c) => c.rematch_of === id);
+        if (alive && open) setRematch(open);
+      },
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [finished, id]);
+
   const onLive = useCallback(
     (msg: LiveMessage) => {
+      if (msg.type === "challenge" || msg.type === "challenge_closed") {
+        const c = msg.challenge as Challenge;
+        if (c.rematch_of !== id) return;
+        if (msg.type === "challenge") setRematch(c);
+        else {
+          setRematch(null);
+          if (c.challenger.id === me.id && c.status === "declined") setMessage(`${c.opponent?.display_name} declined the rematch.`);
+        }
+        return;
+      }
+      if (msg.type === "challenge_accepted") {
+        if (rematch && msg.code === rematch.code) window.location.hash = `#online/${(msg.game as Game).id}`;
+        return;
+      }
       if (msg.game !== id && (msg.game as Game | undefined)?.id !== id) return;
       if (msg.type === "game") {
         show(msg.game as Game);
@@ -128,9 +166,32 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
         }
       }
     },
-    [id, show, game, pending],
+    [id, me.id, show, game, pending, rematch],
   );
   useLive(onLive);
+
+  // Rematch asks the other player, or accepts when they asked first.
+  async function onRematch() {
+    setRematchBusy(true);
+    try {
+      const answer = await askRematch(id);
+      if (answer.game) window.location.hash = `#online/${answer.game.id}`;
+      else if (answer.challenge) setRematch(answer.challenge);
+      setMessage("");
+    } catch (error) {
+      const tooMany = error instanceof ApiError && error.status === 429;
+      setMessage(tooMany ? "Too many challenges are waiting. Try again later." : "Could not ask for a rematch.");
+    } finally {
+      setRematchBusy(false);
+    }
+  }
+
+  async function dropRematch() {
+    if (!rematch) return;
+    const code = rematch.code;
+    setRematch(null);
+    await closeChallenge(code).catch(() => {});
+  }
 
   // When the other player is away, count the time for Claim win.
   const opponentHere = theirColor ? presence[theirColor] : false;
@@ -239,6 +300,7 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
   const bottom = flipped ? "black" : "white";
   const theyOffered = game.draw_offer === theirColor;
   const iOffered = game.draw_offer === myColor;
+  const theyAskedRematch = rematch !== null && rematch.challenger.id !== me.id;
   const canClaim = !over && !opponentHere && awaySince !== null && now - awaySince >= AWAY_BEFORE_CLAIM;
 
   const myChange = game[`${myColor}_change`];
@@ -338,11 +400,38 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
             </button>
           </div>
         )}
+        {over && rematch && (
+          <div className="offer" role="alert">
+            {theyAskedRematch ? (
+              <>
+                <span>{opponent.display_name} wants a rematch.</span>
+                <button type="button" className="chip chip-gold" disabled={rematchBusy} onClick={() => void onRematch()}>
+                  Accept
+                </button>
+                <button type="button" className="chip" onClick={() => void dropRematch()}>
+                  Decline
+                </button>
+              </>
+            ) : (
+              <>
+                <span>Rematch asked. Waiting for {opponent.display_name}.</span>
+                <button type="button" className="chip" onClick={() => void dropRematch()}>
+                  Cancel
+                </button>
+              </>
+            )}
+          </div>
+        )}
         <nav className="actions" aria-label="Game actions">
           {over ? (
-            <button type="button" className="action-new" onClick={() => (window.location.hash = "#online")}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-              Play again
+            <button
+              type="button"
+              className="action-new"
+              disabled={rematchBusy || (rematch !== null && !theyAskedRematch)}
+              onClick={() => void onRematch()}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 4v5h-5M20 12a8 8 0 0 1-14 5.3M4 20v-5h5" /></svg>
+              {theyAskedRematch ? "Accept rematch" : rematch ? "Rematch asked" : "Rematch"}
             </button>
           ) : (
             <button
@@ -359,16 +448,23 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3" /></svg>
             Flip
           </button>
-          <button
-            type="button"
-            className={confirmResign ? "action-confirm" : undefined}
-            onClick={resign}
-            onBlur={() => setConfirmResign(false)}
-            disabled={over || status !== "open"}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
-            {confirmResign ? "Sure?" : "Resign"}
-          </button>
+          {over ? (
+            <button type="button" onClick={() => (window.location.hash = "#online")}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              New game
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={confirmResign ? "action-confirm" : undefined}
+              onClick={resign}
+              onBlur={() => setConfirmResign(false)}
+              disabled={status !== "open"}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
+              {confirmResign ? "Sure?" : "Resign"}
+            </button>
+          )}
         </nav>
         <MoveList moves={history.slice(1).map((p) => p.san ?? "")} />
         <Chat
