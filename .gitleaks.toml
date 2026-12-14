@@ -1,0 +1,10 @@
+# Gitleaks uses its default rules, plus one exception.
+# openings.json maps chess positions (FEN strings) to opening names. Some of
+# those strings look random enough to pass for API keys, so the scan skips
+# that one generated file. Everything else is scanned as before.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Chess opening positions, not secrets"
+paths = ['''^frontend/src/openings\.json$''']
