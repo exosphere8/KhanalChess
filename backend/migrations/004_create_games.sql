@@ -6,7 +6,8 @@ CREATE TABLE games (
     id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     player_id     bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     bot_level     smallint NOT NULL CHECK (bot_level BETWEEN 1 AND 3),
-    fen           text NOT NULL,
+    player_color  text NOT NULL CHECK (player_color IN ('white', 'black')),
+    -- Every move in UCI (e2e4), the player's and the bot's.
     moves         text[] NOT NULL DEFAULT '{}',
     -- playing, then won, lost or drawn, from the player's side.
     status        text NOT NULL DEFAULT 'playing'

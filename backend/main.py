@@ -1,15 +1,14 @@
 import os
 import secrets
+from typing import Literal
 
-import chess
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from backend import google_auth, sessions, users
-from backend.bot import choose_move
+from backend import friends, games, google_auth, players, sessions, users
 from backend.db import db_available
-from backend.game import game_state, validate_move
+from backend.game import validate_move
 from backend.session_cookie import (
     COOKIE_NAME,
     LIFETIME,
@@ -30,12 +29,21 @@ class MoveRequest(BaseModel):
     move: str = Field(max_length=5)
 
 
-class BotRequest(BaseModel):
-    fen: str = Field(max_length=100)
-    # The player's move, played before the bot answers, so one request
-    # does both. Leave it out to have the bot move first.
-    move: str | None = Field(default=None, max_length=5)
+class NewGameRequest(BaseModel):
     level: int = Field(default=2, ge=1, le=3)
+    side: Literal["white", "black", "random"] = "white"
+
+
+class GameMoveRequest(BaseModel):
+    move: str = Field(max_length=5)
+
+
+class FriendRequest(BaseModel):
+    user_id: int
+
+
+class RenameRequest(BaseModel):
+    display_name: str = Field(max_length=100)
 
 
 def signed_in_user(request: Request) -> dict:
@@ -72,54 +80,125 @@ def move(request: MoveRequest):
     return validate_move(request.fen, request.move)
 
 
-@app.post("/bot/move")
-def bot_move(body: BotRequest, request: Request):
-    # Only signed-in players get the bot: each answer costs up to 1.5 s of CPU.
-    signed_in_user(request)
-    try:
-        board = chess.Board(body.fen)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="invalid position") from None
-    if not board.is_valid():
-        raise HTTPException(status_code=400, detail="invalid position")
-    if board.is_game_over():
-        raise HTTPException(status_code=400, detail="the game is over")
-
-    played = None
-    if body.move is not None:
-        try:
-            move = chess.Move.from_uci(body.move)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="invalid move format") from None
-        if move not in board.legal_moves:
-            raise HTTPException(status_code=400, detail="illegal move")
-        played = {"move": move.uci(), "san": board.san(move)}
-        board.push(move)
-        if board.is_game_over():
-            # The player's move ended the game: the bot has nothing to play.
-            return {
-                "played": played,
-                "move": None,
-                "san": None,
-                "fen": board.fen(),
-                **game_state(board),
-            }
-
-    reply = choose_move(board.fen(), body.level)
-    san = board.san(reply)
-    board.push(reply)
-    return {
-        "played": played,
-        "move": reply.uci(),
-        "san": san,
-        "fen": board.fen(),
-        **game_state(board),
-    }
-
-
 @app.get("/me")
 def me(request: Request):
     return signed_in_user(request)
+
+
+@app.patch("/me")
+def rename_me(body: RenameRequest, request: Request):
+    user = signed_in_user(request)
+    try:
+        name = players.rename(user["id"], body.display_name)
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="use 3 to 24 letters, digits, spaces, dots, dashes or underscores",
+        ) from None
+    return {"id": user["id"], "display_name": name}
+
+
+# Rated games against KhanalBot. Each move asks the bot for its reply,
+# which costs up to 1.5 s of CPU, so only signed-in players can play.
+
+
+def _game_error(error: games.GameError) -> HTTPException:
+    return HTTPException(status_code=error.status, detail=error.detail)
+
+
+@app.get("/games/current")
+def current_game(request: Request):
+    user = signed_in_user(request)
+    return {"game": games.current(user["id"])}
+
+
+@app.post("/games", status_code=201)
+def new_game(body: NewGameRequest, request: Request):
+    user = signed_in_user(request)
+    try:
+        return games.start(user["id"], body.level, body.side)
+    except games.GameError as error:
+        raise _game_error(error) from None
+
+
+@app.post("/games/{game_id}/moves")
+def game_move(game_id: int, body: GameMoveRequest, request: Request):
+    user = signed_in_user(request)
+    try:
+        return games.play(user["id"], game_id, body.move)
+    except games.GameError as error:
+        raise _game_error(error) from None
+
+
+@app.post("/games/{game_id}/resign")
+def resign_game(game_id: int, request: Request):
+    user = signed_in_user(request)
+    try:
+        return games.resign(user["id"], game_id)
+    except games.GameError as error:
+        raise _game_error(error) from None
+
+
+# Players, friends and the leaderboard. Names can be real names from
+# Google, so all of these need sign-in.
+
+
+@app.get("/users/search")
+def search_users(request: Request, q: str = Query(default="", max_length=50)):
+    user = signed_in_user(request)
+    return {"players": players.search(user["id"], q)}
+
+
+@app.get("/users/{user_id}")
+def user_profile(user_id: int, request: Request):
+    user = signed_in_user(request)
+    found = players.profile(user["id"], user_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail="no such player")
+    return found
+
+
+@app.get("/leaderboard")
+def leaderboard(request: Request):
+    user = signed_in_user(request)
+    return players.leaderboard(user["id"])
+
+
+def _friend_error(error: friends.FriendError) -> HTTPException:
+    return HTTPException(status_code=error.status, detail=error.detail)
+
+
+@app.get("/friends")
+def friend_list(request: Request):
+    user = signed_in_user(request)
+    return friends.overview(user["id"])
+
+
+@app.post("/friends/requests")
+def add_friend(body: FriendRequest, request: Request):
+    user = signed_in_user(request)
+    try:
+        return {"friend_status": friends.request(user["id"], body.user_id)}
+    except friends.FriendError as error:
+        raise _friend_error(error) from None
+
+
+@app.post("/friends/requests/{user_id}/accept", status_code=204)
+def accept_friend(user_id: int, request: Request):
+    user = signed_in_user(request)
+    try:
+        friends.accept(user["id"], user_id)
+    except friends.FriendError as error:
+        raise _friend_error(error) from None
+    return Response(status_code=204)
+
+
+@app.delete("/friends/{user_id}", status_code=204)
+def remove_friend(user_id: int, request: Request):
+    """Decline a request, cancel yours, or unfriend."""
+    user = signed_in_user(request)
+    friends.remove(user["id"], user_id)
+    return Response(status_code=204)
 
 
 @app.post("/logout", status_code=204)
