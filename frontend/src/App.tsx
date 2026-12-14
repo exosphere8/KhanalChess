@@ -7,6 +7,7 @@ import Game from "./Game";
 import Leaderboard from "./Leaderboard";
 import { live } from "./live";
 import Logo from "./Logo";
+import Unicorn from "./Unicorn";
 import Notices from "./Notices";
 import Online, { JoinChallenge } from "./Online";
 import OnlineGame from "./OnlineGame";
@@ -128,13 +129,13 @@ export default function App() {
     <>
     {me && <Notices me={me} hash={hash} />}
     <main className="menu">
-      <Logo />
+      {me === null ? <Unicorn /> : <Logo />}
       <h1>KhanalChess</h1>
       <p className="tagline">A minimalistic chess game.</p>
       {me === undefined && <p className="tagline">Loading…</p>}
       {me === null && (
         <>
-          <a className="btn btn-play" href={signIn}>
+          <a className="btn btn-play btn-sign-in" href={signIn}>
             Sign in to play
           </a>
           <p className="note">

@@ -42,6 +42,12 @@ describe("App when signed out", () => {
     expect(screen.queryByRole("link", { name: "Play" })).toBeNull();
   });
 
+  it("greets you with the battle unicorn", async () => {
+    signedIn(null);
+    render(<App />);
+    expect(await screen.findByRole("img", { name: "KhanalChess battle unicorn" })).toBeTruthy();
+  });
+
   it("keeps the game closed even when #play is typed", async () => {
     signedIn(null);
     render(<App />);
@@ -82,6 +88,7 @@ describe("App when signed in", () => {
     const fetchMock = signedInServer();
     render(<App />);
     const card = await screen.findByRole("link", { name: "Your profile: Night Pool" });
+    expect(screen.queryByRole("img", { name: "KhanalChess battle unicorn" })).toBeNull();
     expect(card.getAttribute("href")).toBe("#profile");
     await within(card).findByText("Rating 1216 · 3W 1L 0D");
     expect(screen.getByRole("link", { name: "Play" }).getAttribute("href")).toBe("#play");

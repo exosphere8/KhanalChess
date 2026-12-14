@@ -95,6 +95,21 @@ h2, .player-name, .panel-title, .about .signature, .btn-play, .profile-link-name
    do not repaint it every frame. */
 .menu .logo { filter: drop-shadow(0 10px 18px rgb(244 176 62 / 0.3)); }
 
+/* The battle unicorn greets signed-out visitors (issue #69). It floats
+   gently, its horn catches the light, and it bows when the visitor
+   points at "Sign in to play". Only the inner group moves, so the
+   menu's own fade-in on the svg still runs. */
+.unicorn { display: block; height: 9rem; margin: 0 auto; overflow: visible; filter: drop-shadow(0 10px 18px rgb(244 176 62 / 0.3)); }
+.unicorn-body {
+  transform-box: fill-box; transform-origin: 50% 100%;
+  animation: float 4s ease-in-out infinite;
+  transition: rotate 450ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.unicorn-shine { animation: shine 3.2s ease-in-out infinite; }
+.menu:has(.btn-sign-in:is(:hover, :focus-visible)) .unicorn-body { rotate: -14deg; }
+@keyframes float { 50% { translate: 0 -1.2px; } }
+@keyframes shine { 0%, 60%, 100% { opacity: 0.15; } 75% { opacity: 0.95; } }
+
 /* The menu fades up in order when it opens. */
 .menu > * { animation: rise 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .menu > :nth-child(2) { animation-delay: 60ms; }
@@ -107,7 +122,8 @@ h2, .player-name, .panel-title, .about .signature, .btn-play, .profile-link-name
 @keyframes rise { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .menu > *, .glide { animation: none; }
+  .menu > *, .glide, .unicorn-body, .unicorn-shine { animation: none; }
+  .unicorn-body, .menu:has(.btn-sign-in:is(:hover, :focus-visible)) .unicorn-body { transition: none; rotate: none; }
   .btn { transition: none; }
 }
 
