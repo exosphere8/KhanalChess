@@ -53,10 +53,10 @@ h1 {
   font-family: "Lora", Georgia, serif;
   font-style: italic;
 }
-.tagline { margin: 0 0 2rem; color: var(--muted); font-size: 1.1rem; }
+.tagline { margin: 0 0 2rem; color: var(--muted); font-size: 1.0625rem; }
 .note { margin: -0.5rem 0 1.5rem; color: var(--muted); font-size: 0.95rem; }
 .btn-wide { display: block; margin: -0.5rem 0 1.25rem; padding: 0.8rem; }
-button.btn { font: inherit; font-weight: 700; line-height: 1.2; cursor: pointer; }
+button.btn { font: inherit; font-weight: 600; line-height: 1.2; cursor: pointer; }
 h2, .player-name, .panel-title, .about .signature, .btn-play, .profile-link-name {
   font-family: "Dancing Script", Georgia, cursive;
   font-weight: 700;
@@ -72,7 +72,7 @@ h2, .player-name, .panel-title, .about .signature, .btn-play, .profile-link-name
   border-radius: 10px;
   background: transparent;
   color: var(--text);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
@@ -88,6 +88,7 @@ h2, .player-name, .panel-title, .about .signature, .btn-play, .profile-link-name
   background: var(--accent);
   color: #06323C;
   font-size: 2.4rem;
+  font-weight: 700;
 }
 .btn-play:hover, .btn-play:focus-visible { background: #F7C462; color: #06323C; }
 
@@ -215,11 +216,11 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .light .coord { color: #0E5C6A; }
 .dark .coord { color: #B7C9C3; }
 
-.status { margin: 0.25rem 0 0; font-size: 1.1rem; font-weight: 700; text-align: center; }
+.status { margin: 0.25rem 0 0; font-size: 1rem; font-weight: 600; text-align: center; }
 /* The player bars already say whose turn it is; the status shows for game over. */
 .status.quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .message { min-height: 0; margin: 0; color: var(--accent); text-align: center; }
-.rating-note { margin: 0; color: var(--accent); font-weight: 700; text-align: center; }
+.rating-note { margin: 0; color: var(--accent); font-weight: 600; text-align: center; }
 
 /* Game actions: one slim row. New game is the gold button, the others are
    cream outlines, like the buttons on my website. */
@@ -227,7 +228,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .actions button {
   display: flex; align-items: center; justify-content: center; gap: 0.4rem;
   min-height: 2.75rem; padding: 0.4rem 0.6rem; border: 2px solid rgb(241 236 223 / 0.55); border-radius: 10px;
-  background: transparent; color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
+  background: transparent; color: var(--text); font: inherit; font-weight: 600; cursor: pointer;
   transition: background-color 150ms, color 150ms, border-color 150ms;
 }
 .actions svg[viewBox] { width: 1.15rem; height: 1.15rem; }
@@ -266,7 +267,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .about .logo { height: 6rem; }
 .about h1 { text-align: center; }
 .about h2 { margin: 2rem 0 0.5rem; color: var(--accent); font-size: 2rem; }
-.about .lead { font-size: 1.2rem; color: var(--text); }
+.about .lead { font-size: 1.0625rem; color: var(--text); }
 .about a { color: var(--accent); }
 .contacts { padding-left: 1.2rem; }
 .contacts li { margin: 0.4rem 0; }
@@ -295,7 +296,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .chat-form { display: flex; gap: 0.4rem; }
 .chat-form input { flex: 1; min-width: 0; padding: 0.4rem 0.6rem; border: 2px solid #22606C; border-radius: 10px; background: #06323C; color: var(--text); font: inherit; }
 .chat-form input:focus { outline: none; border-color: var(--accent); }
-.chat-form button { padding: 0.4rem 0.9rem; border: 0; border-radius: 10px; background: var(--accent); color: #06323C; font-weight: 700; cursor: pointer; }
+.chat-form button { padding: 0.4rem 0.9rem; border: 0; border-radius: 10px; background: var(--accent); color: #06323C; font-weight: 600; cursor: pointer; }
 .chat-form button:hover { background: #F7C462; }
 
 /* Wide screens: the moves in a table, the chat filling the column. */
@@ -318,7 +319,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .segmented-5 { grid-template-columns: repeat(5, 1fr); }
 .segmented button { min-height: 2.5rem; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; transition: background-color 150ms, color 150ms; }
 .segmented button:hover { color: var(--text); }
-.segmented button[aria-pressed="true"] { background: var(--accent); color: #06323C; font-weight: 700; }
+.segmented button[aria-pressed="true"] { background: var(--accent); color: #06323C; }
 .dialog-actions { display: flex; gap: 0.75rem; margin-top: 1.5rem; }
 .dialog-actions .btn { flex: 1; }
 .btn-gold { border-color: var(--accent); background: var(--accent); color: #06323C; }
@@ -330,7 +331,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .promotion { position: absolute; inset: 0; z-index: 15; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 0.5rem; padding: 1rem; background: rgb(3 30 36 / 0.65); }
 .promotion button { position: relative; width: 18%; aspect-ratio: 1; border: 2px solid var(--accent); border-radius: 12px; background: var(--panel); cursor: pointer; }
 .promotion button:hover { background: #0E5C6A; }
-.promotion .promotion-cancel { width: auto; aspect-ratio: auto; flex-basis: 100%; max-width: 10rem; padding: 0.4rem; border-color: var(--text); color: var(--text); font: inherit; font-weight: 700; }
+.promotion .promotion-cancel { width: auto; aspect-ratio: auto; flex-basis: 100%; max-width: 10rem; padding: 0.4rem; border-color: var(--text); color: var(--text); font: inherit; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
   .dialog-backdrop, .dialog { animation: none; }
@@ -395,7 +396,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 
 .chip {
   display: inline-block; padding: 0.25rem 0.8rem; border: 2px solid rgb(241 236 223 / 0.55); border-radius: 999px;
-  background: transparent; color: var(--text); font: inherit; font-size: 0.9rem; font-weight: 700;
+  background: transparent; color: var(--text); font: inherit; font-size: 0.9rem; font-weight: 600;
   text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color 150ms, color 150ms, border-color 150ms;
 }
 .chip:hover, .chip:focus-visible { border-color: var(--text); background: var(--text); color: #06323C; }
@@ -411,10 +412,10 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .player-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.4rem; border-bottom: 1px solid #22606C; }
 .player-row:last-child { border-bottom: 0; }
 .player-row.mine { border-radius: 10px; background: rgb(244 176 62 / 0.12); }
-.rank { width: 1.75rem; flex: none; color: var(--muted); font-weight: 700; text-align: right; }
+.rank { width: 1.75rem; flex: none; color: var(--muted); font-weight: 600; text-align: right; }
 .ranked .player-row:nth-child(-n + 3) .rank { color: var(--accent); }
 .row-main { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.row-name { overflow: hidden; color: var(--text); font-weight: 700; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.row-name { overflow: hidden; color: var(--text); font-weight: 600; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .row-name:hover, .row-name:focus-visible { color: var(--accent); }
 .row-meta { color: var(--muted); font-size: 0.9rem; }
 .row-meta abbr { text-decoration: none; }
@@ -450,7 +451,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--accent); border-radius: 10px; background: rgb(244 176 62 / 0.1); }
 .offer span { font-weight: 600; }
 
-.sub-title { margin: 1.25rem 0 0.25rem; color: var(--text); font-size: 1rem; font-weight: 700; }
+.sub-title { margin: 1.25rem 0 0.25rem; color: var(--text); font-size: 1rem; font-weight: 600; }
 .share-link { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; text-align: center; }
 .link-box { width: 100%; padding: 0.5rem 0.7rem; border: 2px solid #22606C; border-radius: 10px; background: #06323C; color: var(--text); font: inherit; font-size: 0.9rem; }
 .btn-wide-inline { display: block; width: 100%; margin-top: 0.5rem; }
@@ -507,7 +508,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .home-edit { color: var(--accent); font-size: 0.95rem; font-weight: 600; }
 .home-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 1.1rem 0; }
 .home-facts dt { color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.home-facts dd { margin: 0; font-size: 1.1rem; font-weight: 700; }
+.home-facts dd { margin: 0; font-size: 1rem; font-weight: 600; }
 .home-actions { display: flex; gap: 0.5rem; }
 .home-add { display: flex; flex: 1; align-items: center; justify-content: center; gap: 0.5rem; }
 .home-qr { display: grid; place-items: center; padding-inline: 0.8rem; }
@@ -521,13 +522,13 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .result-won { background: #3A9E66; }
 .result-lost { background: #C9483F; }
 .result-drawn { background: #5E7F86; }
-.history-change { flex: none; min-width: 2.6rem; color: var(--muted); font-weight: 700; text-align: right; }
+.history-change { flex: none; min-width: 2.6rem; color: var(--muted); font-weight: 600; text-align: right; }
 
 /* Play: the clock to play at, Start game, and the other ways to play. */
 .clock-current {
   display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.9rem 1rem;
   border: 1px solid #22606C; border-radius: 12px; background: var(--panel);
-  color: var(--text); font: inherit; font-size: 1.2rem; font-weight: 700; cursor: pointer;
+  color: var(--text); font: inherit; font-size: 1.0625rem; font-weight: 600; cursor: pointer;
 }
 .clock-current > span { flex: 1; text-align: center; }
 .clock-current > .icon:first-child { color: var(--accent); }
@@ -540,7 +541,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
   border: 2px solid #22606C; border-radius: 10px; background: #06323C;
   color: var(--text); font: inherit; cursor: pointer;
 }
-.clock-options button strong { font-size: 1.25rem; }
+.clock-options button strong { font-size: 1.1rem; font-weight: 600; }
 .clock-options button span { color: var(--muted); font-size: 0.85rem; }
 .clock-options button[aria-pressed="true"] { border-color: var(--accent); }
 .play-menu .btn-play { width: 100%; margin: 0; font-family: "Dancing Script", Georgia, cursive; font-size: 2.4rem; }
@@ -557,9 +558,9 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .menu-heading { margin: 0.5rem 0 -0.25rem; color: var(--muted); font-family: "Source Sans 3", sans-serif; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
 .menu-list { display: flex; flex-direction: column; gap: 0.5rem; }
 .menu-list > a, .menu-list > button {
-  display: flex; align-items: center; gap: 0.9rem; width: 100%; padding: 0.9rem 1rem;
+  display: flex; align-items: center; gap: 0.9rem; width: 100%; padding: 0.75rem 1rem;
   border: 1px solid #22606C; border-radius: 12px; background: var(--panel);
-  color: var(--text); font: inherit; font-size: 1.1rem; font-weight: 700; text-align: left; text-decoration: none; cursor: pointer;
+  color: var(--text); font: inherit; font-size: 1.0625rem; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer;
   transition: border-color 150ms;
 }
 .menu-list > a:hover, .menu-list > a:focus-visible, .menu-list > button:hover, .menu-list > button:focus-visible { border-color: var(--accent); }
