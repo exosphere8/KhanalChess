@@ -33,7 +33,8 @@ resource "aws_iam_role" "github_deploy" {
   max_session_duration = 3600
 }
 
-# The one sentence CI may say: pull this commit's images, then restart.
+# The one sentence CI may say: pull this commit's images, restart, then
+# apply any new database migrations.
 resource "aws_ssm_document" "deploy" {
   name            = "khanalchess-deploy"
   document_type   = "Command"
@@ -57,6 +58,10 @@ resource "aws_ssm_document" "deploy" {
             - echo "ghcr.io/exosphere8/khanalchess:{{ Commit }}" > /etc/khanalchess/image
             - echo "ghcr.io/exosphere8/khanalchess-frontend:{{ Commit }}" > /etc/khanalchess/web-image
             - systemctl restart khanalchess-api khanalchess-web
+            # Apply new database migrations with the new image, once its
+            # container is up. The server's start script has RUN_MIGRATIONS=0.
+            - for i in $(seq 1 30); do docker exec khanalchess-api true 2>/dev/null && break; sleep 2; done
+            - docker exec khanalchess-api python -m backend.migrate
             - echo "Deployed {{ Commit }}"
   DOC
 }
