@@ -19,7 +19,8 @@ on AWS in Sydney.
   PostgreSQL is unreachable.
 - Version: GET /version answers with the commit the server was built from,
   or "unknown" when it is not set.
-- Database: users, identities and sessions tables, created by a small
+- Database: users, identities, sessions, games and friendships tables,
+  created by a small
   migration runner (numbered SQL files, each applied once). With
   RUN_MIGRATIONS=1 the container applies new migrations before it starts.
 - Google sign-in: GET /auth/google/login sends the player to Google, and
@@ -30,14 +31,20 @@ on AWS in Sydney.
   Secure, HttpOnly, SameSite=Lax and lasts 7 days.
 - Who am I: GET /me answers with the id and display name of the signed-in
   user, or 401. POST /logout ends the session and always answers 204.
-- Bot: POST /bot/move answers with the bot's reply at three levels (Easy,
-  Medium, Hard), for signed-in players only. It is a small alpha-beta
+- Rated games against KhanalBot: the server keeps every move, plays the
+  bot's reply at three levels (Easy, Medium, Hard) and decides the result,
+  which moves your Elo rating (POST /games, POST /games/{id}/moves, POST
+  /games/{id}/resign, GET /games/current). The bot is a small alpha-beta
   search on python-chess, capped at 1.5 seconds a move.
+- Players: a profile with your rating, wins, losses and draws and a QR
+  code that opens your page on a friend's phone; changing your shown name;
+  search by name; friend requests; and a leaderboard. All for signed-in
+  players only.
 - Frontend: a React opening menu with an original SVG bishop. Signed-out
   players are asked to sign in with Google; signed-in players play the bot
   or a friend on the same device. The board uses our own SVG pieces, gold
-  for White and diamond silver for Black, with Flip and Undo, and says how
-  the game ended. The moves are listed beside the board, and a bot game
+  for White and diamond silver for Black, shows where a piece can go, and
+  has Flip, plus Resign in rated games and Undo on one device. The moves are listed beside the board, and a bot game
   has a chat where KhanalBot answers and reacts to the game. About Us has
   support contacts. The KC icon is our own.
 - Delivery: every merge to main publishes the API and frontend images and
@@ -198,6 +205,8 @@ database $21.01), paid from credits.
   only judge of the rules.
 - docs/bot-decision.md: a small bot of our own in Python, and sign-in
   before playing.
+- docs/players-decision.md: rated games kept on the server, Elo ratings,
+  profiles, friends and the leaderboard.
 
 Each record states its own status at the top.
 
@@ -255,7 +264,8 @@ npm run build for the other checks.
    (done, December 2026).
 2. The game screen and play against the computer (done).
 3. Switch the frontend to TypeScript, in one pull request (done).
-4. A leaderboard, once there are enough players.
+4. Rated games, profiles, friends and a leaderboard (done).
+5. Online play between two devices, with chat and Add friend in a match.
 
 ## License
 
