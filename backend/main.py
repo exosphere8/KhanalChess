@@ -66,6 +66,8 @@ class ChallengeRequest(BaseModel):
     # A friend to challenge; leave it out for a link anyone can accept.
     opponent_id: int | None = None
     color: Literal["white", "black", "random"] = "random"
+    # A time control such as "5+3" (backend/online.py CLOCKS), or none.
+    clock: Literal["3+2", "5+3", "10+0", "15+10"] | None = None
 
 
 class RenameRequest(BaseModel):
@@ -295,7 +297,11 @@ async def new_challenge(body: ChallengeRequest, request: Request):
     user = await run_in_threadpool(signed_in_user, request)
     try:
         challenge = await run_in_threadpool(
-            online.create_challenge, user["id"], body.opponent_id, body.color
+            online.create_challenge,
+            user["id"],
+            body.opponent_id,
+            body.color,
+            body.clock,
         )
     except online.OnlineError as error:
         raise _online_error(error) from None

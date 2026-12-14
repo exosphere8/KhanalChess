@@ -154,6 +154,16 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .player.active .player-dot { background: var(--accent); border-color: var(--accent); }
 .player-name { font-size: 1.35rem; line-height: 1.2; }
 .player-turn { margin-left: auto; color: var(--accent); font-size: 0.9rem; font-weight: 600; }
+/* Clocks: the running one is gold, and turns red in the last 20 seconds. */
+.player-clock {
+  margin-left: auto; min-width: 4.6rem; padding: 0.2rem 0.6rem; border-radius: 6px;
+  background: #06323C; color: var(--muted); font-size: 1.15rem; font-weight: 700;
+  font-variant-numeric: tabular-nums; text-align: center;
+}
+.player-turn + .player-clock { margin-left: 0.5rem; }
+.player-clock.running { background: var(--accent); color: #06323C; }
+.player-clock.low { color: #FFB4A8; }
+.player-clock.running.low { background: #D9534F; color: #fff; }
 
 .board-wrap { position: relative; }
 .board {
@@ -305,6 +315,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .dialog-text { margin: 0.5rem 0; color: var(--muted); text-align: center; }
 .dialog-warn { margin: 0 0 0.5rem; color: var(--accent); text-align: center; }
 .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; padding: 0.25rem; border-radius: 10px; background: #06323C; }
+.segmented-5 { grid-template-columns: repeat(5, 1fr); }
 .segmented button { min-height: 2.5rem; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; transition: background-color 150ms, color 150ms; }
 .segmented button:hover { color: var(--text); }
 .segmented button[aria-pressed="true"] { background: var(--accent); color: #06323C; font-weight: 700; }

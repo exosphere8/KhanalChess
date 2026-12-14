@@ -98,13 +98,20 @@ class Claim(_Message):
     game: int
 
 
+class Flag(_Message):
+    """The side to move seems to be out of time: the server checks."""
+
+    type: Literal["flag"]
+    game: int
+
+
 class Ping(_Message):
     type: Literal["ping"]
 
 
 MESSAGE = TypeAdapter(
     Annotated[
-        Join | Leave | Move | Chat | Resign | Draw | Claim | Ping,
+        Join | Leave | Move | Chat | Resign | Draw | Claim | Flag | Ping,
         Field(discriminator="type"),
     ]
 )
@@ -373,9 +380,20 @@ async def _handle(client: Client, message) -> None:
             game = await run_in_threadpool(
                 online.play, me, message.game, message.move, message.ply
             )
-            last = {"move": game["moves"][-1], "by": me}
+            # No move was added when the mover's time had already run out.
+            if len(game["moves"]) == message.ply + 1:
+                last = {"move": game["moves"][-1], "by": me}
         elif isinstance(message, Resign):
             game = await run_in_threadpool(online.resign, me, message.game)
+        elif isinstance(message, Flag):
+            game = await run_in_threadpool(online.flag, me, message.game)
+            if game["status"] != "finished":
+                # Not out of time yet: only the asker needs the clock.
+                await hub._send(
+                    client,
+                    {"type": "game", "game": game, "presence": hub.presence(game)},
+                )
+                return
         elif isinstance(message, Draw):
             game = await run_in_threadpool(
                 online.draw, me, message.game, message.action

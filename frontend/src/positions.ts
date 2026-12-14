@@ -60,6 +60,8 @@ export const REASONS: Record<string, string> = {
   resignation: "Resignation",
   agreement: "Draw agreed",
   abandoned: "Opponent left",
+  timeout: "Out of time",
+  "timeout vs insufficient material": "Out of time, but no mating material",
 };
 
 // How the game ended, if it has. The server checks the same rules.

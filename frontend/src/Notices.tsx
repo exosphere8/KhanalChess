@@ -31,7 +31,7 @@ export default function Notices({ me, hash }: { me: User; hash: string }) {
           key,
           text: c.rematch_of !== null
             ? `${c.challenger.display_name} wants a rematch.`
-            : `${c.challenger.display_name} challenges you to a game.`,
+            : `${c.challenger.display_name} challenges you to a ${c.clock ? `${c.clock} ` : ""}game.`,
           actions: [
             {
               label: "Accept",

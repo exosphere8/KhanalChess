@@ -13,7 +13,9 @@ import {
   type ChallengeColor,
   type Friend,
   type OnlineGame,
+  type TimeControl,
   type User,
+  TIME_CONTROLS,
 } from "./api";
 import Avatar from "./Avatar";
 import PlayerRow from "./PlayerRow";
@@ -22,6 +24,13 @@ import Screen from "./Screen";
 import { useLive, type LiveMessage } from "./live";
 
 const COLORS: [ChallengeColor, string][] = [["white", "White"], ["random", "Random"], ["black", "Black"]];
+
+// "5+3" reads as "5 min + 3 s"; no clock reads as untimed.
+export function clockName(clock: TimeControl | null): string {
+  if (!clock) return "No clock";
+  const [minutes, seconds] = clock.split("+");
+  return `${minutes} min + ${seconds} s`;
+}
 
 // "You play Black" from the challenger's colour, for the one accepting.
 function yourColor(color: ChallengeColor): string {
@@ -71,6 +80,7 @@ function ShareLink({ challenge }: { challenge: Challenge }) {
 // challenges, and carry on your games.
 export default function Online() {
   const [color, setColor] = useState<ChallengeColor>("random");
+  const [clock, setClock] = useState<TimeControl | null>(null);
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [challenges, setChallenges] = useState<{ incoming: Challenge[]; outgoing: Challenge[] } | null>(null);
   const [games, setGames] = useState<OnlineGame[] | null>(null);
@@ -121,14 +131,14 @@ export default function Online() {
 
   const challengeFriend = (friend: Friend) =>
     run(async () => {
-      await createChallenge(friend.id, color);
+      await createChallenge(friend.id, color, clock);
       setMessage(`Challenge sent to ${friend.display_name}.`);
       reload();
     });
 
   const makeLink = () =>
     run(async () => {
-      setLink(await createChallenge(null, color));
+      setLink(await createChallenge(null, color, clock));
       reload();
     });
 
@@ -158,6 +168,7 @@ export default function Online() {
             {challenges.incoming.map((c) => (
               <PlayerRow key={c.code} id={c.challenger.id} name={c.challenger.display_name} rating={c.challenger.rating}>
                 <span className="friend-actions">
+                  {c.clock && <span className="friend-state">{c.clock}</span>}
                   <button type="button" className="chip chip-gold" disabled={busy} onClick={() => void accept(c.code)}>
                     Accept
                   </button>
@@ -189,6 +200,20 @@ export default function Online() {
           {COLORS.map(([value, name]) => (
             <button key={value} type="button" aria-pressed={color === value} onClick={() => setColor(value)}>
               {name}
+            </button>
+          ))}
+        </div>
+        <p className="dialog-label">Clock</p>
+        <div className="segmented segmented-5" role="group" aria-label="Clock">
+          {[null, ...TIME_CONTROLS].map((value) => (
+            <button
+              key={value ?? "none"}
+              type="button"
+              aria-pressed={clock === value}
+              aria-label={clockName(value)}
+              onClick={() => setClock(value)}
+            >
+              {value ?? "None"}
             </button>
           ))}
         </div>
@@ -241,7 +266,9 @@ export default function Online() {
                 {c.opponent ? <Avatar name={c.opponent.display_name} size="sm" /> : <span className="avatar avatar-sm" aria-hidden="true">🔗</span>}
                 <span className="row-main">
                   <span className="row-name">{c.opponent ? c.opponent.display_name : "Challenge link"}</span>
-                  <span className="row-meta">{c.opponent ? "Challenged" : "Anyone with the link"}</span>
+                  <span className="row-meta">
+                    {c.opponent ? "Challenged" : "Anyone with the link"} · {clockName(c.clock)}
+                  </span>
                 </span>
                 <button type="button" className="chip" disabled={busy} onClick={() => void close(c.code)}>
                   Cancel
@@ -342,7 +369,10 @@ export function JoinChallenge({ code, me }: { code: string; me: User }) {
               <p className="row-meta">Rating {challenge.challenger.rating}</p>
               {open ? (
                 <>
-                  <p className="card-note">challenges you to a rated game. {yourColor(challenge.color)}</p>
+                  <p className="card-note">
+                    challenges you to a rated {challenge.clock ? `${clockName(challenge.clock)} ` : ""}game.{" "}
+                    {yourColor(challenge.color)}
+                  </p>
                   <div className="rename-actions">
                     {challenge.opponent ? (
                       <button type="button" className="btn" disabled={busy} onClick={() => void decline()}>

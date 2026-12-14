@@ -16,6 +16,16 @@ CREATE TABLE online_games (
     draw_offer   text CHECK (draw_offer IN ('white', 'black')),
     white_change integer,
     black_change integer,
+    -- The clock, for a timed game (time_control like '5+3', NULL when
+    -- untimed): each side's time left, in milliseconds, when its turn
+    -- began, and when the turn of the side to move began. The clocks
+    -- start once both sides have made a move.
+    time_control text,
+    initial_ms   integer,
+    increment_ms integer,
+    white_ms     integer,
+    black_ms     integer,
+    turn_started_at timestamptz,
     created_at   timestamptz NOT NULL DEFAULT now(),
     finished_at  timestamptz,
     CHECK (white_id <> black_id)
@@ -39,6 +49,8 @@ CREATE TABLE challenges (
                      CHECK (status IN ('open', 'accepted', 'declined', 'cancelled')),
     game_id          bigint REFERENCES online_games (id) ON DELETE SET NULL,
     rematch_of       bigint REFERENCES online_games (id) ON DELETE SET NULL,
+    -- A time control from backend/online.py CLOCKS, or NULL for no clock.
+    time_control     text,
     created_at       timestamptz NOT NULL DEFAULT now(),
     CHECK (challenger_id <> opponent_id)
 );

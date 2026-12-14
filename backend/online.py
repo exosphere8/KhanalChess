@@ -22,6 +22,14 @@ CHALLENGE_LIFETIME = "1 day"
 
 COLORS = ("white", "black")
 
+# Time controls: minutes each, plus seconds added after every move.
+CLOCKS = {
+    "3+2": (180_000, 2_000),
+    "5+3": (300_000, 3_000),
+    "10+0": (600_000, 0),
+    "15+10": (900_000, 10_000),
+}
+
 
 class OnlineError(Exception):
     """A request the game cannot take, with the HTTP status to answer."""
@@ -52,7 +60,7 @@ def _person(conn, user_id: int | None) -> dict | None:
 
 CHALLENGE_COLUMNS = (
     "id, code, challenger_id, opponent_id, challenger_color, status, game_id,"
-    " created_at, rematch_of"
+    " created_at, rematch_of, time_control"
 )
 OPEN = f"status = 'open' AND created_at > now() - interval '{CHALLENGE_LIFETIME}'"
 
@@ -73,13 +81,19 @@ def _challenge_view(conn, row) -> dict:
         "game_id": row[6],
         "created_at": row[7].isoformat(),
         "rematch_of": row[8],
+        "clock": row[9],
     }
 
 
-def create_challenge(me: int, opponent_id: int | None, color: str) -> dict:
-    """Challenge a friend, or (no opponent) make a link anyone can accept."""
+def create_challenge(
+    me: int, opponent_id: int | None, color: str, clock: str | None = None
+) -> dict:
+    """Challenge a friend, or (no opponent) make a link anyone can accept.
+    clock is a time control from CLOCKS, or None for no clock."""
     if opponent_id == me:
         raise OnlineError(400, "you cannot challenge yourself")
+    if clock is not None and clock not in CLOCKS:
+        raise OnlineError(400, "unknown time control")
     with connect() as conn, conn.transaction():
         # One at a time per player, so two tabs cannot pass the limit together.
         conn.execute("SELECT 1 FROM users WHERE id = %s FOR UPDATE", (me,))
@@ -97,9 +111,9 @@ def create_challenge(me: int, opponent_id: int | None, color: str) -> dict:
         code = secrets.token_urlsafe(12)
         row = conn.execute(
             "INSERT INTO challenges"
-            " (code, challenger_id, opponent_id, challenger_color)"
-            f" VALUES (%s, %s, %s, %s) RETURNING {CHALLENGE_COLUMNS}",
-            (code, me, opponent_id, color),
+            " (code, challenger_id, opponent_id, challenger_color, time_control)"
+            f" VALUES (%s, %s, %s, %s, %s) RETURNING {CHALLENGE_COLUMNS}",
+            (code, me, opponent_id, color, clock),
         ).fetchone()
         return _challenge_view(conn, row)
 
@@ -168,10 +182,13 @@ def _start_game(conn, row, me: int) -> dict:
     if color == "random":
         color = secrets.choice(COLORS)
     white, black = (challenger, me) if color == "white" else (me, challenger)
+    control = row[9]
+    initial, increment = CLOCKS[control] if control else (None, None)
     game_id = conn.execute(
-        "INSERT INTO online_games (white_id, black_id)"
-        " VALUES (%s, %s) RETURNING id",
-        (white, black),
+        "INSERT INTO online_games (white_id, black_id, time_control, initial_ms,"
+        " increment_ms, white_ms, black_ms) VALUES (%s, %s, %s, %s, %s, %s, %s)"
+        " RETURNING id",
+        (white, black, control, initial, increment, initial, initial),
     ).fetchone()[0]
     conn.execute(
         "UPDATE challenges SET status = 'accepted', game_id = %s,"
@@ -222,11 +239,12 @@ def rematch(me: int, game_id: int) -> tuple[str, dict, int, str]:
         if waiting >= MAX_OPEN_CHALLENGES:
             raise OnlineError(429, "too many challenges are waiting for an answer")
         color = "black" if my_color == "white" else "white"
+        control = row[10] if row[10] in CLOCKS else None
         row = conn.execute(
-            "INSERT INTO challenges"
-            " (code, challenger_id, opponent_id, challenger_color, rematch_of)"
-            f" VALUES (%s, %s, %s, %s, %s) RETURNING {CHALLENGE_COLUMNS}",
-            (secrets.token_urlsafe(12), me, them, color, game_id),
+            "INSERT INTO challenges (code, challenger_id, opponent_id,"
+            " challenger_color, rematch_of, time_control)"
+            f" VALUES (%s, %s, %s, %s, %s, %s) RETURNING {CHALLENGE_COLUMNS}",
+            (secrets.token_urlsafe(12), me, them, color, game_id, control),
         ).fetchone()
         return "challenge", _challenge_view(conn, row), them, row[1]
 
@@ -251,7 +269,10 @@ def close_challenge(me: int, code: str) -> tuple[dict, int | None]:
 
 GAME_COLUMNS = (
     "id, white_id, black_id, moves, status, winner, reason, draw_offer,"
-    " white_change, black_change"
+    " white_change, black_change, time_control, initial_ms, increment_ms,"
+    " white_ms, black_ms,"
+    # How long the side to move has been thinking, by the database's clock.
+    " (extract(epoch FROM now() - turn_started_at) * 1000)::bigint"
 )
 
 
@@ -277,7 +298,54 @@ def _game_view(conn, row) -> dict:
         "draw_offer": row[7],
         "white_change": row[8],
         "black_change": row[9],
+        "clock": _clock(row),
     }
+
+
+def _running(row) -> str | None:
+    """The side whose clock is running: the side to move in a timed game
+    being played, once both sides have moved."""
+    moves = row[3]
+    if row[10] is None or row[4] != "playing" or len(moves) < 2:
+        return None
+    return "white" if len(moves) % 2 == 0 else "black"
+
+
+def _time_left(row) -> dict:
+    """Each side's time left right now, in milliseconds."""
+    left = {"white": row[13], "black": row[14]}
+    running = _running(row)
+    if running:
+        left[running] = max(0, left[running] - (row[15] or 0))
+    return left
+
+
+def _clock(row) -> dict | None:
+    if row[10] is None:
+        return None
+    return {
+        "control": row[10],
+        "initial": row[11],
+        "increment": row[12],
+        **_time_left(row),
+        "running": _running(row),
+    }
+
+
+def _out_of_time(conn, row, color: str) -> None:
+    """color has run out of time: the other side wins, unless it has too
+    little left to ever checkmate, which makes it a draw."""
+    other = "black" if color == "white" else "white"
+    board = _board(list(row[3]))
+    can_mate = not board.has_insufficient_material(
+        chess.WHITE if other == "white" else chess.BLACK
+    )
+    _finish(
+        conn,
+        row,
+        other if can_mate else None,
+        "timeout" if can_mate else "timeout vs insufficient material",
+    )
 
 
 def _my_color(row, me: int) -> str:
@@ -338,6 +406,8 @@ def _finish(conn, row, winner: str | None, reason: str) -> None:
         ratings[user_id] = conn.execute(
             "SELECT rating FROM users WHERE id = %s FOR UPDATE", (user_id,)
         ).fetchone()[0]
+    # Stop the clock where it stands.
+    left = _time_left(row) if row[10] else {"white": None, "black": None}
     score = {"white": 1.0, "black": 0.0, None: 0.5}[winner]
     changes = {}
     for user_id, other, mine in ((white, black, score), (black, white, 1 - score)):
@@ -349,8 +419,16 @@ def _finish(conn, row, winner: str | None, reason: str) -> None:
     conn.execute(
         "UPDATE online_games SET status = 'finished', winner = %s, reason = %s,"
         " draw_offer = NULL, white_change = %s, black_change = %s,"
-        " finished_at = now() WHERE id = %s",
-        (winner, reason, changes[white], changes[black], row[0]),
+        " white_ms = %s, black_ms = %s, finished_at = now() WHERE id = %s",
+        (
+            winner,
+            reason,
+            changes[white],
+            changes[black],
+            left["white"],
+            left["black"],
+            row[0],
+        ),
     )
 
 
@@ -365,6 +443,11 @@ def play(me: int, game_id: int, uci: str, ply: int) -> dict:
         board = _board(moves)
         if ("white" if board.turn == chess.WHITE else "black") != color:
             raise OnlineError(409, "it is not your turn")
+        left = _time_left(row)
+        if _running(row) and left[color] <= 0:
+            # Too late: the time ran out before this move arrived.
+            _out_of_time(conn, row, color)
+            return _game_view(conn, _game_row(conn, "id = %s", (game_id,)))
         try:
             move = chess.Move.from_uci(uci)
         except ValueError:
@@ -378,6 +461,16 @@ def play(me: int, game_id: int, uci: str, ply: int) -> dict:
             "UPDATE online_games SET moves = %s, draw_offer = NULL WHERE id = %s",
             (moves, game_id),
         )
+        if row[10] is not None:
+            # The mover keeps what was left, plus the increment once the
+            # clocks run; the other side's turn starts now.
+            spent = _running(row) is not None
+            conn.execute(
+                f"UPDATE online_games SET {color}_ms = %s, turn_started_at = now()"
+                " WHERE id = %s",
+                (left[color] + (row[12] if spent else 0), game_id),
+            )
+            row = _game_row(conn, "id = %s", (game_id,))
         outcome = board.outcome(claim_draw=True)
         if outcome:
             winner = {chess.WHITE: "white", chess.BLACK: "black"}.get(outcome.winner)
@@ -425,4 +518,15 @@ def claim_win(me: int, game_id: int) -> dict:
     with connect() as conn, conn.transaction():
         row, color = _locked(conn, me, game_id)
         _finish(conn, row, color, "abandoned")
+        return _game_view(conn, _game_row(conn, "id = %s", (game_id,)))
+
+
+def flag(me: int, game_id: int) -> dict:
+    """Either player may say the side to move has run out of time. The
+    server checks its own clock: the game ends only if it really has."""
+    with connect() as conn, conn.transaction():
+        row, _ = _locked(conn, me, game_id)
+        running = _running(row)
+        if running and _time_left(row)[running] <= 0:
+            _out_of_time(conn, row, running)
         return _game_view(conn, _game_row(conn, "id = %s", (game_id,)))

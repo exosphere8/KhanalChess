@@ -35,6 +35,17 @@ anyone can send.
    colours swapped. It is the one challenge that needs no friendship,
    because the two have just played. If both press Rematch, the second
    press accepts the first, so they land in the same new game.
+7. Clocks: a challenge may carry a time control (3+2, 5+3, 10+0 or
+   15+10: minutes each, plus seconds after every move). The server
+   keeps the time: it stores each side's time left and when the turn
+   began, by the database's own clock, and takes the time spent off
+   when the move arrives. The clocks start once both sides have moved.
+   A browser only shows the time, counting from when the figures
+   arrived, so a wrong clock on a phone does not matter. When a clock
+   shows zero, the browser asks the server to check (a "flag"); the
+   game ends only if the server agrees. A move that arrives after the
+   time ran out loses instead of being played. Running out against a
+   bare king (no way to checkmate) is a draw.
 
 ## Security
 

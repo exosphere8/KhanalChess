@@ -24,6 +24,7 @@ const game = (over: Partial<Game> = {}): Game => ({
   draw_offer: null,
   white_change: null,
   black_change: null,
+  clock: null,
   ...over,
 });
 
@@ -36,6 +37,7 @@ const challenge = (over: Partial<Challenge> = {}): Challenge => ({
   game_id: null,
   created_at: "2026-12-14T00:00:00Z",
   rematch_of: null,
+  clock: null,
   ...over,
 });
 
@@ -46,6 +48,12 @@ async function connect() {
   live.start();
   await act(async () => FakeSocket.last().open());
   return FakeSocket.last();
+}
+
+// With fake timers, React's effects wait for the timers to move: let
+// them run before the test moves the time on.
+async function settle() {
+  await act(async () => vi.advanceTimersByTime(0));
 }
 
 async function serverSays(socket: FakeSocket, message: object) {
@@ -278,6 +286,55 @@ describe("An online game", () => {
     expect(screen.getByRole("button", { name: "Rematch" })).toBeTruthy();
   });
 
+  const timed = (over: Partial<NonNullable<Game["clock"]>> = {}) => ({
+    clock: { control: "5+3" as const, initial: 300_000, increment: 3_000, white: 65_000, black: 21_000, running: "black" as const, ...over },
+  });
+
+  it("runs the clock of the side to move", async () => {
+    setup({ moves: ["e2e4", "e7e5", "g1f3"], turn: "black", ...timed() });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await connect();
+    render(<OnlineGame id={3} me={ME} />);
+    const mine = await screen.findByRole("timer", { name: "Night Pool's clock" });
+    const theirs = screen.getByRole("timer", { name: "Ann Example's clock" });
+    expect(mine.textContent).toBe("1:05");
+    expect(theirs.textContent).toBe("0:21");
+    expect(theirs.className).toContain("running");
+    await settle();
+    await act(async () => vi.advanceTimersByTime(2_000));
+    expect(theirs.textContent).toBe("0:19");
+    expect(theirs.className).toContain("low");
+    expect(mine.textContent).toBe("1:05");
+  });
+
+  it("asks the server to check when the other side's time is up", async () => {
+    setup({ moves: ["e2e4", "e7e5", "g1f3"], turn: "black", ...timed({ black: 1_000 }) });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const socket = await connect();
+    render(<OnlineGame id={3} me={ME} />);
+    await screen.findByRole("timer", { name: "Ann Example's clock" });
+    await settle();
+    expect(socket.sent).not.toContainEqual({ type: "flag", game: 3 });
+    await act(async () => vi.advanceTimersByTime(1_500));
+    expect(screen.getByRole("timer", { name: "Ann Example's clock" }).textContent).toBe("0:00.0");
+    expect(socket.sent.filter((m) => m.type === "flag")).toEqual([{ type: "flag", game: 3 }]);
+
+    await serverSays(socket, {
+      type: "game",
+      game: game({ moves: ["e2e4", "e7e5", "g1f3"], turn: "black", status: "finished", winner: "white", reason: "timeout", ...timed({ black: 0, running: null }) }),
+      presence: { white: true, black: true },
+    });
+    expect(screen.getByRole("status").textContent).toBe("Out of time: you win");
+  });
+
+  it("shows no clock in an untimed game", async () => {
+    setup();
+    await connect();
+    render(<OnlineGame id={3} me={ME} />);
+    await screen.findByText("Your move");
+    expect(screen.queryByRole("timer")).toBeNull();
+  });
+
   it("shows who is online and lets you add the opponent as a friend", async () => {
     setup();
     const socket = await connect();
@@ -315,13 +372,14 @@ describe("Online play screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Black" }));
     fireEvent.click(screen.getByRole("button", { name: "Challenge Ann Example" }));
     await screen.findByText("Challenge sent to Ann Example.");
+    fireEvent.click(screen.getByRole("button", { name: "5 min + 3 s" }));
     fireEvent.click(screen.getByRole("button", { name: "Make a challenge link" }));
     const box = (await screen.findByLabelText("Challenge link")) as HTMLInputElement;
     expect(box.value).toBe("http://localhost:3000/#join/abcdefghijklmnop");
     expect(screen.getByRole("img", { name: /QR code for the challenge link/ })).toBeTruthy();
     expect(callsTo(fetchMock, "POST", "/challenges")).toEqual([
-      { opponent_id: 9, color: "black" },
-      { opponent_id: null, color: "black" },
+      { opponent_id: 9, color: "black", clock: null },
+      { opponent_id: null, color: "black", clock: "5+3" },
     ]);
   });
 
@@ -352,6 +410,13 @@ describe("Online play screen", () => {
 });
 
 describe("Live news", () => {
+  it("names the clock of a timed challenge", async () => {
+    const socket = await connect();
+    render(<Notices me={ME} hash="#" />);
+    await serverSays(socket, { type: "challenge", challenge: challenge({ clock: "3+2" }) });
+    expect(screen.getByText("Ann Example challenges you to a 3+2 game.")).toBeTruthy();
+  });
+
   it("shows a challenge on any screen and accepts it", async () => {
     fakeServer({ "POST /challenges/abcdefghijklmnop/accept": { body: game({ id: 30 }) } });
     const socket = await connect();

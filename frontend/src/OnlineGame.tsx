@@ -16,6 +16,7 @@ import Board from "./Board";
 import Chat, { type ChatMessage } from "./Chat";
 import { colorOf, parseFen, squareIndex, squareName, type Color } from "./fen";
 import FriendButton from "./FriendButton";
+import { timeLeft } from "./clock";
 import { live, useLive, useLiveStatus, type LiveMessage } from "./live";
 import MoveList from "./MoveList";
 import PlayerBar from "./PlayerBar";
@@ -51,6 +52,10 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
   // The open rematch for this game, asked by either player.
   const [rematch, setRematch] = useState<Challenge | null>(null);
   const [rematchBusy, setRematchBusy] = useState(false);
+  // When the clock last came from the server, and a tick to redraw it.
+  const [clockAt, setClockAt] = useState(0);
+  const [tick, setTick] = useState(0);
+  const lastFlag = useRef(0);
   const status = useLiveStatus();
   // The moves on screen, to tell a new move from a full refresh; null
   // until the first state arrives.
@@ -80,6 +85,9 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
     }
     shown.current = moves;
     confirmed.current = moves;
+    const at = Date.now();
+    setClockAt(at);
+    setTick(at);
     setGame(next);
     setPending(false);
   }, []);
@@ -205,6 +213,22 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
     return () => clearInterval(timer);
   }, [opponentHere]);
 
+  // A running clock redraws ten times a second. When the side to move
+  // reaches zero, ask the server to check: it keeps the real time.
+  const running = game?.status === "playing" ? (game.clock?.running ?? null) : null;
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => setTick(Date.now()), 100);
+    return () => clearInterval(timer);
+  }, [running]);
+  useEffect(() => {
+    if (!running || !game?.clock || status !== "open") return;
+    if (timeLeft(game.clock, running, tick - clockAt) > 0) return;
+    if (tick - lastFlag.current < 1000) return;
+    lastFlag.current = tick;
+    live.send({ type: "flag", game: id });
+  }, [running, game, tick, clockAt, status, id]);
+
   const current = history[history.length - 1];
   const chess = useMemo(() => (current ? new Chess(current.fen) : null), [current]);
 
@@ -320,7 +344,12 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
   }));
 
   const bar = (color: "white" | "black") => (
-    <PlayerBar name={names[color]} active={!over && turn === side(color)} online={presence[color]}>
+    <PlayerBar
+      name={names[color]}
+      active={!over && turn === side(color)}
+      online={presence[color]}
+      clock={game.clock ? { ms: timeLeft(game.clock, color, tick - clockAt), running: game.clock.running === color } : undefined}
+    >
       {color === theirColor && friendStatus && friendStatus !== "friends" && friendStatus !== "self" && (
         <FriendButton id={opponent.id} name={opponent.display_name} status={friendStatus} onChange={setFriendStatus} />
       )}

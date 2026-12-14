@@ -38,8 +38,9 @@ on AWS in Sydney.
   /games/{id}/resign, GET /games/current). The bot is a small alpha-beta
   search on python-chess, capped at 1.5 seconds a move.
 - Online play: challenge a friend or send a link (with a QR code), then
-  play live over a WebSocket: moves, chat, draw offers, resign, rematch
-  with the colours swapped, who is online, and "your move" news on any
+  play live over a WebSocket: moves, chat, draw offers, resign, chess
+  clocks (3+2 up to 15+10, kept by the server), rematch with the colours
+  swapped, who is online, and "your move" news on any
   screen. The server checks every
   move and both ratings move. Origin and session checks, rate limits,
   cleaned chat that is never stored, and strict browser security headers
@@ -298,7 +299,7 @@ migration command above again.
 4. Rated games, profiles, friends and a leaderboard (done).
 5. Online play between two devices, with chat and Add friend in a match
    (done).
-6. Rematches (done). Clocks and spectators next.
+6. Rematches and clocks (done). Spectators next.
 
 ## License
 

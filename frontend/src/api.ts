@@ -59,9 +59,26 @@ export type OnlineGame = {
   draw_offer: "white" | "black" | null;
   white_change: number | null;
   black_change: number | null;
+  clock: GameClock | null;
 };
 
 export type ChallengeColor = "white" | "black" | "random";
+
+// Time controls: minutes each plus seconds added after every move.
+export const TIME_CONTROLS = ["3+2", "5+3", "10+0", "15+10"] as const;
+export type TimeControl = (typeof TIME_CONTROLS)[number];
+
+// A timed game's clock: each side's time left in milliseconds when the
+// server sent it, and the side whose clock is running (none until both
+// sides have moved, and after the game).
+export type GameClock = {
+  control: TimeControl;
+  initial: number;
+  increment: number;
+  white: number;
+  black: number;
+  running: "white" | "black" | null;
+};
 
 // A challenge to a friend (opponent set) or an open link (opponent null).
 // color is the challenger's. rematch_of is the finished game a rematch was
@@ -75,6 +92,7 @@ export type Challenge = {
   game_id: number | null;
   created_at: string;
   rematch_of: number | null;
+  clock: TimeControl | null;
 };
 
 export type FriendLists = { friends: Friend[]; incoming: Friend[]; outgoing: Friend[] };
@@ -143,8 +161,8 @@ export async function logout(): Promise<void> {
 }
 
 // Online play: challenges start games; the live socket (live.ts) does the rest.
-export const createChallenge = (opponent_id: number | null, color: ChallengeColor) =>
-  call<Challenge>("/challenges", post({ opponent_id, color }));
+export const createChallenge = (opponent_id: number | null, color: ChallengeColor, clock: TimeControl | null = null) =>
+  call<Challenge>("/challenges", post({ opponent_id, color, clock }));
 export const getChallenges = () =>
   call<{ incoming: Challenge[]; outgoing: Challenge[] }>("/challenges");
 export const getChallenge = (code: string) =>

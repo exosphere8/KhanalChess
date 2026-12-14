@@ -1,6 +1,7 @@
 import os
 from datetime import timedelta
 
+import chess
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -73,6 +74,23 @@ def rating(player):
         return conn.execute(
             "SELECT rating FROM users WHERE id = %s", (player.id,)
         ).fetchone()[0]
+
+
+def timed_game(make_player, clock="3+2"):
+    white, black = make_player("White timed"), make_player("Black timed")
+    challenge = online.create_challenge(white.id, None, "white", clock)
+    started, _ = online.accept_challenge(black.id, challenge["code"])
+    return white, black, started
+
+
+def think(game_id, seconds):
+    """As if the side to move had been thinking this long."""
+    with migrate.connect() as conn:
+        conn.execute(
+            "UPDATE online_games"
+            " SET turn_started_at = now() - make_interval(secs => %s) WHERE id = %s",
+            (seconds, game_id),
+        )
 
 
 @pytest.fixture
@@ -293,9 +311,12 @@ def test_rematch_swaps_colours_and_needs_no_friendship(game, make_player):
         note = receive(w, "challenge_accepted")
         assert note["code"] == challenge["code"]
         assert note["game"]["id"] == new["id"]
-    assert client.get(f"/challenges/{challenge['code']}", headers=white.headers).json()[
-        "status"
-    ] == "accepted"
+    assert (
+        client.get(f"/challenges/{challenge['code']}", headers=white.headers).json()[
+            "status"
+        ]
+        == "accepted"
+    )
 
 
 def test_a_rematch_reaches_the_other_player(game):
@@ -498,3 +519,117 @@ def test_clean_chat():
     assert live.clean_chat("x" * 500) == "x" * live.CHAT_LENGTH
     assert live.clean_chat("​‮") == ""
     assert live.clean_chat("नमस्ते 🙂") == "नमस्ते 🙂"
+
+
+# -------------------------------------------------------------------- clocks
+
+
+def test_time_controls_match_the_api():
+    from backend.main import ChallengeRequest
+
+    allowed = ChallengeRequest.model_fields["clock"].annotation.__args__[0].__args__
+    assert set(allowed) == set(online.CLOCKS)
+
+
+def test_a_timed_challenge_starts_a_timed_game(make_player):
+    white, black, started = timed_game(make_player)
+    assert started["clock"] == {
+        "control": "3+2",
+        "initial": 180_000,
+        "increment": 2_000,
+        "white": 180_000,
+        "black": 180_000,
+        "running": None,
+    }
+    bad = client.post("/challenges", json={"clock": "1+0"}, headers=white.headers)
+    assert bad.status_code == 422
+    with pytest.raises(online.OnlineError, match="time control"):
+        online.create_challenge(white.id, None, "white", "1+0")
+
+
+def test_clocks_start_after_both_first_moves_and_add_the_increment(make_player):
+    white, black, started = timed_game(make_player)
+    gid = started["id"]
+    think(gid, 30)
+    first = online.play(white.id, gid, "e2e4", 0)
+    assert first["clock"]["white"] == 180_000  # not running yet: no time spent
+    think(gid, 30)
+    second = online.play(black.id, gid, "e7e5", 1)
+    assert second["clock"]["black"] == 180_000
+    assert second["clock"]["running"] == "white"
+    think(gid, 10)
+    third = online.play(white.id, gid, "g1f3", 2)
+    assert 171_000 <= third["clock"]["white"] <= 172_000  # 180 - 10 + 2
+    assert third["clock"]["running"] == "black"
+
+
+def test_running_out_of_time_loses(make_player):
+    white, black, started = timed_game(make_player)
+    gid = started["id"]
+    online.play(white.id, gid, "e2e4", 0)
+    online.play(black.id, gid, "e7e5", 1)
+    think(gid, 60)
+    early = online.flag(black.id, gid)
+    assert early["status"] == "playing"
+    think(gid, 181)
+    over = online.flag(black.id, gid)
+    assert (over["status"], over["winner"], over["reason"]) == (
+        "finished",
+        "black",
+        "timeout",
+    )
+    assert over["clock"]["white"] == 0
+    assert over["clock"]["running"] is None
+    assert (rating(white), rating(black)) == (1184, 1216)
+
+
+def test_a_move_after_the_time_ran_out_is_too_late(make_player):
+    white, black, started = timed_game(make_player)
+    gid = started["id"]
+    online.play(white.id, gid, "e2e4", 0)
+    online.play(black.id, gid, "e7e5", 1)
+    think(gid, 200)
+    late = online.play(white.id, gid, "g1f3", 2)
+    assert (late["winner"], late["reason"]) == ("black", "timeout")
+    assert late["moves"] == ["e2e4", "e7e5"]
+
+
+def test_out_of_time_against_a_bare_king_is_a_draw(make_player, monkeypatch):
+    white, black, started = timed_game(make_player)
+    gid = started["id"]
+    online.play(white.id, gid, "e2e4", 0)
+    online.play(black.id, gid, "e7e5", 1)
+    think(gid, 200)
+    # White to move with king and queen, black has only a king.
+    bare = chess.Board("4k3/8/8/8/8/8/8/3QK3 w - - 0 1")
+    monkeypatch.setattr(online, "_board", lambda moves: bare.copy())
+    over = online.flag(black.id, gid)
+    assert (over["winner"], over["reason"]) == (
+        None,
+        "timeout vs insufficient material",
+    )
+
+
+def test_a_flag_over_the_socket_ends_the_game_for_both(make_player):
+    white, black, started = timed_game(make_player)
+    gid = started["id"]
+    online.play(white.id, gid, "e2e4", 0)
+    online.play(black.id, gid, "e7e5", 1)
+    with white.socket() as w, black.socket() as b:
+        receive(w, "hello")
+        receive(b, "hello")
+        b.send_json({"type": "flag", "game": gid})
+        assert receive(b, "game")["game"]["status"] == "playing"
+        think(gid, 200)
+        b.send_json({"type": "flag", "game": gid})
+        assert receive(b, "game")["game"]["reason"] == "timeout"
+        assert receive(w, "game")["game"]["reason"] == "timeout"
+
+
+def test_a_rematch_keeps_the_time_control(make_player):
+    white, black, started = timed_game(make_player, "10+0")
+    online.resign(white.id, started["id"])
+    kind, challenge, _, _ = online.rematch(white.id, started["id"])
+    assert (kind, challenge["clock"]) == ("challenge", "10+0")
+    kind, new, _, _ = online.rematch(black.id, started["id"])
+    assert new["clock"]["control"] == "10+0"
