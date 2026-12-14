@@ -1,7 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { callsTo, fakeServer } from "./fakeServer";
+import { callsTo, fakeServer, fakeSocket } from "./fakeServer";
+import { live } from "./live";
+
+beforeEach(() => {
+  fakeSocket();
+});
 
 function signedIn(user: object | null) {
   const fetchMock = vi.fn().mockResolvedValue(
@@ -22,6 +27,7 @@ async function go(hash: string) {
 
 afterEach(() => {
   cleanup();
+  live.stop();
   vi.unstubAllGlobals();
   window.location.hash = "";
   localStorage.clear();
@@ -197,7 +203,7 @@ describe("A player link before sign-in", () => {
     window.location.hash = "#player/9";
     const first = render(<App />);
     expect(await screen.findByText("Sign in to see this player and add them as a friend.")).toBeTruthy();
-    expect(localStorage.getItem("kc-after-sign-in")).toBe("#player/9");
+    await waitFor(() => expect(localStorage.getItem("kc-after-sign-in")).toBe("#player/9"));
     first.unmount();
 
     // Google sends you back to the site's front page.

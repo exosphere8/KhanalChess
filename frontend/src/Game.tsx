@@ -9,64 +9,19 @@ import {
   startGame,
   type ServerGame,
 } from "./api";
-import Board, { type Glide } from "./Board";
+import Board from "./Board";
 import Chat, { type ChatMessage } from "./Chat";
 import { colorOf, parseFen, squareIndex, squareName, START_FEN, type Color } from "./fen";
 import MoveList from "./MoveList";
 import NewGame, { type SideChoice } from "./NewGame";
-import Piece from "./Pieces";
+import PlayerBar from "./PlayerBar";
+import { after, outcomeOf, playOn, REASONS, replay, START, type Outcome, type Position } from "./positions";
+import PromotionPicker from "./PromotionPicker";
 import { botLine, botReply, eventFor, type BotEvent } from "./quips";
 
 export type Mode = "bot" | "friend";
 
-type Position = {
-  fen: string;
-  lastMove: [number, number] | null;
-  san: string | null;
-  // Pieces that slide into place when this position is shown.
-  glides: Glide[];
-};
-
-type Outcome = { winner: Color | null; reason: string };
-
-const START: Position = { fen: START_FEN, lastMove: null, san: null, glides: [] };
 const LEVELS = ["Easy", "Medium", "Hard"];
-const PROMOTIONS = ["q", "r", "b", "n"] as const;
-const PROMOTION_NAMES = { q: "Queen", r: "Rook", b: "Bishop", n: "Knight" };
-
-// The position after a move. A dragged piece is already where it lands, so
-// only clicked and bot moves slide; in castling the rook always slides.
-function after(move: Move, fen: string, slide: boolean): Position {
-  const from = squareIndex(move.from);
-  const to = squareIndex(move.to);
-  const glides: Glide[] = slide ? [{ from, to }] : [];
-  const rank = move.to[1];
-  if (move.flags.includes("k")) glides.push({ from: squareIndex(`h${rank}`), to: squareIndex(`f${rank}`) });
-  if (move.flags.includes("q")) glides.push({ from: squareIndex(`a${rank}`), to: squareIndex(`d${rank}`) });
-  return { fen, lastMove: [from, to], san: move.san, glides };
-}
-
-// Every position of a game, from its moves in UCI, without slides.
-function replay(moves: string[]): Position[] {
-  const game = new Chess();
-  const positions = [START];
-  for (const uci of moves) {
-    const move = game.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-    positions.push(after(move, game.fen(), false));
-  }
-  return positions;
-}
-
-const REASONS: Record<string, string> = {
-  checkmate: "Checkmate",
-  stalemate: "Stalemate",
-  "insufficient material": "Insufficient material",
-  "threefold repetition": "Threefold repetition",
-  "fivefold repetition": "Fivefold repetition",
-  "fifty moves": "Fifty-move rule",
-  "seventyfive moves": "Seventy-five-move rule",
-  resignation: "Resignation",
-};
 
 // How a rated game ended, as the server decided it.
 function serverOutcome(game: ServerGame): Outcome | null {
@@ -81,25 +36,6 @@ function serverOutcome(game: ServerGame): Outcome | null {
 function ratingNote(game: ServerGame): string {
   const change = game.rating_change ?? 0;
   return `Rating ${game.rating} (${change >= 0 ? "+" : ""}${change})`;
-}
-
-// How the game ended, if it has. The server checks the same rules.
-function outcomeOf(chess: Chess): Outcome | null {
-  if (chess.isCheckmate()) return { winner: chess.turn() === "w" ? "b" : "w", reason: "Checkmate" };
-  if (chess.isStalemate()) return { winner: null, reason: "Stalemate" };
-  if (chess.isInsufficientMaterial()) return { winner: null, reason: "Insufficient material" };
-  if (chess.isDrawByFiftyMoves()) return { winner: null, reason: "Fifty-move rule" };
-  return null;
-}
-
-function PlayerBar({ name, active }: { name: string; active: boolean }) {
-  return (
-    <div className={active ? "player active" : "player"}>
-      <span className="player-dot" aria-hidden="true" />
-      <span className="player-name">{name}</span>
-      {active && <span className="player-turn">to move</span>}
-    </div>
-  );
 }
 
 // One game, against KhanalBot or a friend on the same device. Moves show at
@@ -212,12 +148,7 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The bot's move from a position, ready to slide in.
-  function botPosition(fen: string, uci: string) {
-    const game = new Chess(fen);
-    const move = game.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-    return { position: after(move, game.fen(), true), game, move };
-  }
+
 
   async function play(from: number, to: number, slide: boolean, promote?: string) {
     const before = history;
@@ -256,7 +187,7 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
       const { game: saved, reply } = await playGameMove(gameId, uci);
       const result = serverOutcome(saved);
       if (reply) {
-        const bot = botPosition(mine.fen, reply);
+        const bot = playOn(mine.fen, reply);
         setHistory([...next, bot.position]);
         react(bot.move.san, true, result);
       } else if (!over) {
@@ -317,7 +248,7 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
       load(game);
       if (game.moves.length) {
         // Slide the bot's opening move in.
-        setHistory([START, botPosition(START_FEN, game.moves[0]).position]);
+        setHistory([START, playOn(START_FEN, game.moves[0]).position]);
       }
       say("bot", botLine("start"));
     } catch (error) {
@@ -422,32 +353,18 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
             onDrop={(from, to) => attempt(from, to, false)}
           />
           {promotion && (
-            <div className="promotion" role="dialog" aria-label="Promote the pawn to">
-              {PROMOTIONS.map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  aria-label={PROMOTION_NAMES[type]}
-                  onClick={() => {
-                    const p = promotion;
-                    setPromotion(null);
-                    void play(p.from, p.to, p.slide, type);
-                  }}
-                >
-                  <Piece type={type} color={turn} />
-                </button>
-              ))}
-              <button
-                type="button"
-                className="promotion-cancel"
-                onClick={() => {
-                  setPromotion(null);
-                  setSelected(null);
-                }}
-              >
-                Cancel
-              </button>
-            </div>
+            <PromotionPicker
+              color={turn}
+              onPick={(type) => {
+                const p = promotion;
+                setPromotion(null);
+                void play(p.from, p.to, p.slide, type);
+              }}
+              onCancel={() => {
+                setPromotion(null);
+                setSelected(null);
+              }}
+            />
           )}
         </div>
         <PlayerBar name={names[bottom]} active={!gameOver && turn === bottom} />

@@ -40,7 +40,40 @@ export type Player = {
 
 export type RankedPlayer = Player & { rank: number };
 
-export type Friend = { id: number; display_name: string; rating: number };
+export type Friend = { id: number; display_name: string; rating: number; online?: boolean };
+
+// A player as an online game or a challenge names them.
+export type Person = { id: number; display_name: string; rating: number };
+
+// A game between two players online, as the server keeps it.
+export type OnlineGame = {
+  id: number;
+  white: Person;
+  black: Person;
+  moves: string[];
+  fen: string;
+  turn: "white" | "black";
+  status: "playing" | "finished";
+  winner: "white" | "black" | null;
+  reason: string | null;
+  draw_offer: "white" | "black" | null;
+  white_change: number | null;
+  black_change: number | null;
+};
+
+export type ChallengeColor = "white" | "black" | "random";
+
+// A challenge to a friend (opponent set) or an open link (opponent null).
+// color is the challenger's.
+export type Challenge = {
+  code: string;
+  challenger: Person;
+  opponent: Person | null;
+  color: ChallengeColor;
+  status: "open" | "accepted" | "declined" | "cancelled" | "expired";
+  game_id: number | null;
+  created_at: string;
+};
 
 export type FriendLists = { friends: Friend[]; incoming: Friend[]; outgoing: Friend[] };
 
@@ -106,3 +139,20 @@ export async function getMe(): Promise<User | null> {
 export async function logout(): Promise<void> {
   await fetch(`${API_URL}/logout`, { method: "POST", credentials: "include" });
 }
+
+// Online play: challenges start games; the live socket (live.ts) does the rest.
+export const createChallenge = (opponent_id: number | null, color: ChallengeColor) =>
+  call<Challenge>("/challenges", post({ opponent_id, color }));
+export const getChallenges = () =>
+  call<{ incoming: Challenge[]; outgoing: Challenge[] }>("/challenges");
+export const getChallenge = (code: string) =>
+  call<Challenge>(`/challenges/${encodeURIComponent(code)}`);
+export const acceptChallenge = (code: string) =>
+  call<OnlineGame>(`/challenges/${encodeURIComponent(code)}/accept`, post());
+export const closeChallenge = (code: string) =>
+  call<void>(`/challenges/${encodeURIComponent(code)}`, { method: "DELETE" });
+export const getOnlineGames = () => call<{ games: OnlineGame[] }>("/online-games");
+export const getOnlineGame = (id: number) => call<OnlineGame>(`/online-games/${id}`);
+
+// The link that opens a challenge.
+export const challengeLink = (code: string) => `${window.location.origin}/#join/${code}`;

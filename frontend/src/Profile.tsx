@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, getPlayer, renameMe, type Player, type User } from "./api";
 import Avatar from "./Avatar";
+import ChallengeButton from "./ChallengeButton";
 import FriendButton from "./FriendButton";
 import QrCode from "./QrCode";
 import Screen from "./Screen";
@@ -151,12 +152,17 @@ export function PlayerPage({ id }: { id: number }) {
           {player.friend_status === "self" ? (
             <a className="chip" href="#profile">This is you</a>
           ) : (
-            <FriendButton
-              id={player.id}
-              name={player.display_name}
-              status={player.friend_status}
-              onChange={(friend_status) => setPlayer({ ...player, friend_status })}
-            />
+            <span className="friend-actions">
+              {player.friend_status === "friends" && (
+                <ChallengeButton id={player.id} name={player.display_name} />
+              )}
+              <FriendButton
+                id={player.id}
+                name={player.display_name}
+                status={player.friend_status}
+                onChange={(friend_status) => setPlayer({ ...player, friend_status })}
+              />
+            </span>
           )}
           <Stats player={player} />
         </section>

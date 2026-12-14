@@ -19,7 +19,8 @@ on AWS in Sydney.
   PostgreSQL is unreachable.
 - Version: GET /version answers with the commit the server was built from,
   or "unknown" when it is not set.
-- Database: users, identities, sessions, games and friendships tables,
+- Database: users, identities, sessions, games, friendships,
+  online_games and challenges tables,
   created by a small
   migration runner (numbered SQL files, each applied once). With
   RUN_MIGRATIONS=1 the container applies new migrations before it starts.
@@ -36,6 +37,12 @@ on AWS in Sydney.
   which moves your Elo rating (POST /games, POST /games/{id}/moves, POST
   /games/{id}/resign, GET /games/current). The bot is a small alpha-beta
   search on python-chess, capped at 1.5 seconds a move.
+- Online play: challenge a friend or send a link (with a QR code), then
+  play live over a WebSocket: moves, chat, draw offers, resign, who is
+  online, and "your move" news on any screen. The server checks every
+  move and both ratings move. Origin and session checks, rate limits,
+  cleaned chat that is never stored, and strict browser security headers
+  (see docs/online-play-decision.md).
 - Players: a profile with your rating, wins, losses and draws and a QR
   code that opens your page on a friend's phone; changing your shown name;
   search by name; friend requests; and a leaderboard. All for signed-in
@@ -207,6 +214,8 @@ database $21.01), paid from credits.
   before playing.
 - docs/players-decision.md: rated games kept on the server, Elo ratings,
   profiles, friends and the leaderboard.
+- docs/online-play-decision.md: online games over a WebSocket, chat, and
+  how the site is secured.
 
 Each record states its own status at the top.
 
@@ -265,7 +274,9 @@ npm run build for the other checks.
 2. The game screen and play against the computer (done).
 3. Switch the frontend to TypeScript, in one pull request (done).
 4. Rated games, profiles, friends and a leaderboard (done).
-5. Online play between two devices, with chat and Add friend in a match.
+5. Online play between two devices, with chat and Add friend in a match
+   (done).
+6. Clocks, spectators and rematches.
 
 ## License
 

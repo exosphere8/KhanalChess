@@ -63,8 +63,7 @@ anything, and a refresh lost the game.
 
 ## Not decided
 
-- Adding a friend from inside a match needs online play between two
-  devices, which does not exist yet. For now you add people from their
-  page, from search, from the leaderboard or with the QR code.
+- Adding a friend from inside a match: built with online play
+  (docs/online-play-decision.md).
 - Old unfinished games are never closed by a timer. Starting a new game
   resigns them.
