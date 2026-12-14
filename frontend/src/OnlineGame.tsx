@@ -14,6 +14,7 @@ import {
 } from "./api";
 import Board from "./Board";
 import Chat, { type ChatMessage } from "./Chat";
+import ConfirmDialog from "./ConfirmDialog";
 import { colorOf, parseFen, squareIndex, squareName, type Color } from "./fen";
 import FriendButton from "./FriendButton";
 import { timeLeft } from "./clock";
@@ -310,13 +311,11 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
     if (!live.send(message)) setMessage("Not connected. Wait a moment and try again.");
   }
 
+  // After "Are you sure?", resign and go back home.
   function resign() {
-    if (!confirmResign) {
-      setConfirmResign(true);
-      return;
-    }
     setConfirmResign(false);
-    action({ type: "resign", game: id });
+    if (live.send({ type: "resign", game: id })) window.location.hash = "#";
+    else setMessage("Not connected. Wait a moment and try again.");
   }
 
   const names = { white: game.white.display_name, black: game.black.display_name };
@@ -483,18 +482,22 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
               New game
             </button>
           ) : (
-            <button
-              type="button"
-              className={confirmResign ? "action-confirm" : undefined}
-              onClick={resign}
-              onBlur={() => setConfirmResign(false)}
-              disabled={status !== "open"}
-            >
+            <button type="button" onClick={() => setConfirmResign(true)} disabled={status !== "open"}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
-              {confirmResign ? "Sure?" : "Resign"}
+              Resign
             </button>
           )}
         </nav>
+        {confirmResign && !over && (
+          <ConfirmDialog
+            title="Resign?"
+            text={`Are you sure you want to resign? ${opponent.display_name} wins and both ratings move.`}
+            confirm="Resign"
+            cancel="Keep playing"
+            onConfirm={resign}
+            onCancel={() => setConfirmResign(false)}
+          />
+        )}
         <MoveList moves={history.slice(1).map((p) => p.san ?? "")} />
         <Chat
           messages={lines}

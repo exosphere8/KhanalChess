@@ -42,10 +42,10 @@ describe("App when signed out", () => {
     expect(screen.queryByRole("link", { name: "Play" })).toBeNull();
   });
 
-  it("greets you with the battle unicorn", async () => {
+  it("greets you with the unicorn", async () => {
     signedIn(null);
     render(<App />);
-    expect(await screen.findByRole("img", { name: "KhanalChess battle unicorn" })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "KhanalChess unicorn" })).toBeTruthy();
   });
 
   it("keeps the game closed even when #play is typed", async () => {
@@ -121,7 +121,7 @@ describe("App when signed in", () => {
     const fetchMock = signedInServer();
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Night Pool" })).toBeTruthy();
-    expect(screen.queryByRole("img", { name: "KhanalChess battle unicorn" })).toBeNull();
+    expect(screen.queryByRole("img", { name: "KhanalChess unicorn" })).toBeNull();
     expect(await screen.findByText("1216")).toBeTruthy();
     expect(screen.getByText("1 Dec 2026")).toBeTruthy();
     const history = screen.getByRole("link", { name: "Ann Example (1250)" });

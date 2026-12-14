@@ -30,7 +30,11 @@ body {
 /* Buttons do not take the page font by default. */
 button { font-family: inherit; }
 
-.menu { width: min(100%, 28rem); padding: 2rem; text-align: center; }
+.menu { width: min(100%, 28rem); padding: 2rem 1.25rem; text-align: center; }
+/* The name and the big button shrink on narrow phones and with large
+   system text, so they never push the page wider than the screen. */
+.menu h1 { font-size: min(3rem, 13vw); }
+.menu .btn-play { font-size: min(2.4rem, 10vw); }
 
 .logo { display: block; height: 9rem; margin: 0 auto; color: var(--accent); }
 .logo-cut { fill: var(--bg); }
@@ -100,7 +104,7 @@ h2, .player-name, .panel-title, .about .signature, .btn-play, .profile-link-name
    gently, its horn catches the light, and it bows when the visitor
    points at "Sign in to play". Only the inner group moves, so the
    menu's own fade-in on the svg still runs. */
-.unicorn { display: block; height: 9rem; margin: 0 auto; overflow: visible; filter: drop-shadow(0 10px 18px rgb(244 176 62 / 0.3)); }
+.unicorn { display: block; height: 11rem; margin: 0 auto; overflow: visible; filter: drop-shadow(0 10px 18px rgb(244 176 62 / 0.3)); }
 .unicorn-body {
   transform-box: fill-box; transform-origin: 50% 100%;
   animation: float 4s ease-in-out infinite;
@@ -235,7 +239,6 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .actions button:hover, .actions button:focus-visible { border-color: var(--text); background: var(--text); color: #06323C; }
 .actions .action-new { border-color: var(--accent); background: var(--accent); color: #06323C; }
 .actions .action-new:hover, .actions .action-new:focus-visible { border-color: #F7C462; background: #F7C462; }
-.actions .action-confirm, .actions .action-confirm:hover { border-color: var(--accent); background: transparent; color: var(--accent); }
 .actions button:disabled { opacity: 0.35; cursor: default; background: transparent; color: var(--text); border-color: rgb(241 236 223 / 0.55); }
 
 /* Wide screens: the board as tall as the window, controls in a side panel. */
