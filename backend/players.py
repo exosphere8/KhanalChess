@@ -3,6 +3,7 @@
 import re
 
 from backend.friends import FRIEND_JOIN, FRIEND_STATUS
+from backend.games import BOT_RATINGS
 from backend.migrate import connect
 
 # Wins, losses and draws for each player, from finished games against
@@ -106,3 +107,82 @@ def rename(me: int, name: str) -> str:
     with connect() as conn:
         conn.execute("UPDATE users SET display_name = %s WHERE id = %s", (name, me))
     return name
+
+
+# Your finished games, newest first: KhanalBot games and online games,
+# each from your side.
+HISTORY = (
+    "SELECT 'bot', g.id, NULL::bigint, g.bot_level, NULL::text, NULL::integer,"
+    " NULL::text, g.status, g.reason, g.rating_change, g.finished_at"
+    " FROM games g WHERE g.player_id = %(me)s AND g.status <> 'playing'"
+    " UNION ALL"
+    " SELECT 'online', o.id, them.id, NULL, them.display_name, them.rating,"
+    " o.time_control,"
+    " CASE WHEN o.winner IS NULL THEN 'drawn'"
+    " WHEN (o.winner = 'white') = (o.white_id = %(me)s) THEN 'won' ELSE 'lost' END,"
+    " o.reason,"
+    " CASE WHEN o.white_id = %(me)s THEN o.white_change ELSE o.black_change END,"
+    " o.finished_at"
+    " FROM online_games o JOIN users them ON them.id ="
+    " CASE WHEN o.white_id = %(me)s THEN o.black_id ELSE o.white_id END"
+    " WHERE o.status = 'finished' AND %(me)s IN (o.white_id, o.black_id)"
+)
+BOT_NAMES = {1: "KhanalBot Easy", 2: "KhanalBot Medium", 3: "KhanalBot Hard"}
+
+
+def home(me: int, limit: int = 10) -> dict:
+    """What the Home tab shows: when you joined, how many friends you
+    have, and your latest finished games."""
+    with connect() as conn:
+        joined = conn.execute(
+            "SELECT created_at FROM users WHERE id = %s", (me,)
+        ).fetchone()[0]
+        friend_count = conn.execute(
+            "SELECT count(*) FROM friendships WHERE status = 'accepted'"
+            " AND %s IN (requester_id, addressee_id)",
+            (me,),
+        ).fetchone()[0]
+        total = conn.execute(
+            f"SELECT count(*) FROM ({HISTORY}) h", {"me": me}
+        ).fetchone()[0]
+        rows = conn.execute(
+            f"{HISTORY} ORDER BY 11 DESC NULLS LAST, 2 DESC LIMIT %(limit)s",
+            {"me": me, "limit": limit},
+        ).fetchall()
+    games = []
+    for (
+        kind,
+        game_id,
+        them,
+        level,
+        name,
+        rating,
+        clock,
+        result,
+        reason,
+        change,
+        at,
+    ) in rows:
+        bot = kind == "bot"
+        games.append(
+            {
+                "kind": kind,
+                "id": game_id,
+                "opponent": {
+                    "id": None if bot else them,
+                    "display_name": BOT_NAMES[level] if bot else name,
+                    "rating": BOT_RATINGS[level] if bot else rating,
+                },
+                "clock": clock,
+                "result": result,
+                "reason": reason,
+                "rating_change": change,
+                "finished_at": at.isoformat() if at else None,
+            }
+        )
+    return {
+        "joined": joined.isoformat(),
+        "friends": friend_count,
+        "total_games": total,
+        "games": games,
+    }

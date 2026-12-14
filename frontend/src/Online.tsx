@@ -158,7 +158,7 @@ export default function Online() {
   const waiting = new Set(challenges?.outgoing.map((c) => c.opponent?.id).filter(Boolean));
 
   return (
-    <Screen title="Play online">
+    <Screen title="Play online" back="#new">
       <p className="message" aria-live="polite">{message}</p>
 
       {challenges && challenges.incoming.length > 0 && (

@@ -49,6 +49,11 @@ on AWS in Sydney.
   code that opens your page on a friend's phone; changing your shown name;
   search by name; friend requests; and a leaderboard. All for signed-in
   players only.
+- App menu: once signed in, a tab bar along the bottom (Home, Play,
+  Friends, Ranks, More), like a phone app. Home shows your rating,
+  record, games waiting for you and your game history (GET /me/home).
+  Play has a clock picker and Start game, which pairs you with the next
+  player who picks the same clock (matchmaking over the live socket).
 - Frontend: a React opening menu with an original SVG bishop. Signed-out
   players are greeted by the battle unicorn, our animated mascot, and
   asked to sign in with Google; signed-in players play the bot

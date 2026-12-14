@@ -50,7 +50,7 @@ export default function Leaderboard() {
   const meShown = board?.players.some((p) => p.friend_status === "self");
 
   return (
-    <Screen title="Leaderboard">
+    <Screen title="Leaderboard" back={null}>
       <section className="card">
         {failed && <p className="screen-note">Could not load the leaderboard. Try again later.</p>}
         {!board && !failed && <p className="screen-note">Loading…</p>}

@@ -1,21 +1,24 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import About from "./About";
-import { API_URL, getMe, getPlayer, logout, type Player, type User } from "./api";
-import Avatar from "./Avatar";
+import { API_URL, getMe, logout, type User } from "./api";
 import Friends from "./Friends";
 import Game from "./Game";
+import Home from "./Home";
 import Leaderboard from "./Leaderboard";
 import { live } from "./live";
 import Logo from "./Logo";
-import Unicorn from "./Unicorn";
+import More from "./More";
 import Notices from "./Notices";
 import Online, { JoinChallenge } from "./Online";
 import OnlineGame from "./OnlineGame";
+import PlayMenu from "./PlayMenu";
 import { PlayerPage, Profile } from "./Profile";
+import TabBar from "./TabBar";
+import Unicorn from "./Unicorn";
 
-// The hash picks the screen (#play, #play-friend, #online, #online/3,
-// #join/<code>, #profile, #friends, #leaderboard, #player/12, #about), so
-// the back button works without a router.
+// The hash picks the screen (# home, #new, #play, #play-friend, #online,
+// #online/3, #join/<code>, #profile, #friends, #leaderboard, #player/12,
+// #more, #about), so the back button works without a router.
 const subscribe = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
@@ -27,37 +30,6 @@ const PENDING = "kc-after-sign-in";
 const PLAYER = /^#player\/(\d{1,15})$/;
 const JOIN = /^#join\/([\w-]{8,40})$/;
 const ONLINE_GAME = /^#online\/(\d{1,15})$/;
-
-// Your name, rating and record on the menu; it opens your profile.
-function ProfileCard({ me }: { me: User }) {
-  const [player, setPlayer] = useState<Player | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    getPlayer(me.id).then(
-      (found) => live && setPlayer(found),
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, [me.id]);
-
-  return (
-    <a className="profile-link" href="#profile" aria-label={`Your profile: ${me.display_name}`}>
-      <Avatar name={me.display_name} />
-      <span className="profile-link-text">
-        <span className="profile-link-name">{me.display_name}</span>
-        <span className="profile-link-meta">
-          {player
-            ? `Rating ${player.rating} · ${player.wins}W ${player.losses}L ${player.draws}D`
-            : "Your profile"}
-        </span>
-      </span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-    </a>
-  );
-}
 
 export default function App() {
   const hash = useSyncExternalStore(subscribe, getHash);
@@ -93,11 +65,20 @@ export default function App() {
   }, [me, linkHash]);
 
   const screen = pickScreen();
+  // The board fills the screen in a game; everywhere else the tab bar shows.
+  const inGame = hash === "#play" || hash === "#play-friend" || onlineGame !== null;
   if (screen) {
     return (
       <>
         {me && <Notices me={me} hash={hash} />}
-        {screen}
+        {me && !inGame ? (
+          <div className="with-tabs">
+            {screen}
+            <TabBar hash={hash} />
+          </div>
+        ) : (
+          screen
+        )}
       </>
     );
   }
@@ -115,7 +96,9 @@ export default function App() {
     if (hash === "#friends") return <Friends />;
     if (hash === "#leaderboard") return <Leaderboard />;
     if (player) return <PlayerPage key={player[1]} id={Number(player[1])} />;
-    return null;
+    if (hash === "#new") return <PlayMenu />;
+    if (hash === "#more") return <More onSignOut={signOut} />;
+    return <Home me={me} />;
   }
 
   async function signOut() {
@@ -127,7 +110,6 @@ export default function App() {
 
   return (
     <>
-    {me && <Notices me={me} hash={hash} />}
     <main className="menu">
       {me === null ? <Unicorn /> : <Logo />}
       <h1>KhanalChess</h1>
@@ -147,34 +129,7 @@ export default function App() {
           </p>
         </>
       )}
-      {me && (
-        <>
-          <ProfileCard me={me} />
-          <a className="btn btn-play" href="#play">
-            Play
-          </a>
-          <a className="btn btn-wide" href="#online">
-            Play online
-          </a>
-          <a className="btn btn-wide" href="#play-friend">
-            Play a friend on this device
-          </a>
-          <nav className="menu-pair" aria-label="Players">
-            <a className="btn" href="#friends">
-              Friends
-            </a>
-            <a className="btn" href="#leaderboard">
-              Leaderboard
-            </a>
-          </nav>
-        </>
-      )}
       <nav className="links" aria-label="Account and info">
-        {me && (
-          <button type="button" className="btn" onClick={signOut}>
-            Sign out
-          </button>
-        )}
         <a className="btn" href="#about">
           About Us
         </a>

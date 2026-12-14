@@ -134,6 +134,20 @@ export const resignGame = (id: number) => call<ServerGame>(`/games/${id}/resign`
 
 // Players, friends and the leaderboard.
 export const getPlayer = (id: number) => call<Player>(`/users/${id}`);
+
+// A finished game in your history, from your side. KhanalBot has no id.
+export type PastGame = {
+  kind: "bot" | "online";
+  id: number;
+  opponent: { id: number | null; display_name: string; rating: number };
+  clock: TimeControl | null;
+  result: "won" | "lost" | "drawn";
+  reason: string | null;
+  rating_change: number | null;
+  finished_at: string | null;
+};
+export type Home = { joined: string; friends: number; total_games: number; games: PastGame[] };
+export const getHome = () => call<Home>("/me/home");
 export const searchPlayers = (q: string) =>
   call<{ players: Player[] }>(`/users/search?q=${encodeURIComponent(q)}`);
 export const getLeaderboard = () =>

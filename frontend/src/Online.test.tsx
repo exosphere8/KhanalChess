@@ -7,6 +7,7 @@ import { live, liveUrl } from "./live";
 import Notices from "./Notices";
 import Online, { JoinChallenge } from "./Online";
 import OnlineGame from "./OnlineGame";
+import PlayMenu from "./PlayMenu";
 
 const ME = { id: 5, display_name: "Night Pool" };
 const ANN = { id: 9, display_name: "Ann Example", rating: 1250 };
@@ -449,14 +450,14 @@ describe("Live news", () => {
 });
 
 describe("The app", () => {
-  it("offers Play online and opens the socket after sign-in", async () => {
+  it("opens the socket after sign-in", async () => {
     fakeServer({
       "GET /me": { body: ME },
       "GET /users/5": { body: { ...ME, rating: 1200, wins: 0, losses: 0, draws: 0, friend_status: "self" } },
+      "GET /me/home": { body: { joined: "2026-12-01T10:00:00Z", friends: 0, total_games: 0, games: [] } },
     });
     render(<App />);
-    const online = await screen.findByRole("link", { name: "Play online" });
-    expect(online.getAttribute("href")).toBe("#online");
+    expect(await screen.findByText(/No finished games yet/)).toBeTruthy();
     expect(FakeSocket.made).toHaveLength(1);
   });
 
@@ -467,5 +468,40 @@ describe("The app", () => {
     expect(await screen.findByText("Sign in to accept this challenge.")).toBeTruthy();
     await waitFor(() => expect(localStorage.getItem("kc-after-sign-in")).toBe("#join/abcdefghijklmnop"));
     expect(FakeSocket.made).toHaveLength(0);
+  });
+});
+
+describe("Start game", () => {
+  it("finds a random opponent at the clock you pick and opens the game", async () => {
+    const socket = await connect();
+    render(<PlayMenu />);
+    fireEvent.click(screen.getByRole("button", { name: /10 min \+ 0 s/ }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Clock" })).getByRole("button", { name: /5\+3/ }));
+    expect(localStorage.getItem("kc-clock")).toBe("5+3");
+    fireEvent.click(screen.getByRole("button", { name: "Start game" }));
+    expect(socket.sent).toContainEqual({ type: "seek", clock: "5+3" });
+    expect(screen.getByText(/Finding an opponent for 5\+3/)).toBeTruthy();
+    await serverSays(socket, { type: "matched", game: game({ id: 44 }) });
+    expect(window.location.hash).toBe("#online/44");
+  });
+
+  it("leaves the queue on Cancel and when you leave the screen", async () => {
+    const socket = await connect();
+    const view = render(<PlayMenu />);
+    fireEvent.click(screen.getByRole("button", { name: "Start game" }));
+    expect(socket.sent).toContainEqual({ type: "seek", clock: "10+0" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(socket.sent.filter((m) => m.type === "unseek")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Start game" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start game" }));
+    view.unmount();
+    expect(socket.sent.filter((m) => m.type === "unseek")).toHaveLength(2);
+  });
+
+  it("says when it is not connected", async () => {
+    render(<PlayMenu />);
+    fireEvent.click(screen.getByRole("button", { name: "Start game" }));
+    expect(screen.getByText("Not connected. Wait a moment and try again.")).toBeTruthy();
   });
 });
