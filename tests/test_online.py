@@ -1,0 +1,453 @@
+import os
+from datetime import timedelta
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from backend import live, migrate, online, sessions
+from backend.main import app
+from backend.session_cookie import COOKIE_NAME
+
+pytestmark = pytest.mark.usefixtures("migrated")
+
+client = TestClient(app)
+SITE = "http://localhost:5173"
+
+
+@pytest.fixture(scope="module")
+def migrated():
+    """Run the migrations once against a real database."""
+    try:
+        migrate.run()
+    except (KeyError, psycopg.Error) as error:
+        if os.environ.get("CI"):
+            pytest.fail(f"CI must provide a database: {error!r}")
+        pytest.skip(f"no database reachable: {error!r}")
+
+
+@pytest.fixture(autouse=True)
+def site(monkeypatch):
+    monkeypatch.setenv("FRONTEND_URL", SITE)
+
+
+class Player:
+    def __init__(self, user_id, token, name):
+        self.id, self.token, self.name = user_id, token, name
+        self.cookie = {"Cookie": f"{COOKIE_NAME}={token}"}
+        self.headers = {**self.cookie, "Origin": SITE}
+
+    def socket(self):
+        return client.websocket_connect("/ws", headers=self.headers)
+
+
+@pytest.fixture
+def make_player():
+    made = []
+
+    def make(name="Online test"):
+        with migrate.connect() as conn:
+            user_id = conn.execute(
+                "INSERT INTO users (display_name) VALUES (%s) RETURNING id", (name,)
+            ).fetchone()[0]
+        made.append(user_id)
+        return Player(user_id, sessions.create(user_id, timedelta(hours=1)), name)
+
+    yield make
+    with migrate.connect() as conn:
+        conn.execute("DELETE FROM users WHERE id = ANY(%s)", (made,))
+
+
+def befriend(a, b):
+    with migrate.connect() as conn:
+        conn.execute(
+            "INSERT INTO friendships (requester_id, addressee_id, status)"
+            " VALUES (%s, %s, 'accepted')",
+            (a.id, b.id),
+        )
+
+
+def rating(player):
+    with migrate.connect() as conn:
+        return conn.execute(
+            "SELECT rating FROM users WHERE id = %s", (player.id,)
+        ).fetchone()[0]
+
+
+@pytest.fixture
+def game(make_player):
+    """A started game: (white, black, game)."""
+    white, black = make_player("White test"), make_player("Black test")
+    challenge = online.create_challenge(white.id, None, "white")
+    started, _ = online.accept_challenge(black.id, challenge["code"])
+    return white, black, started
+
+
+# ---------------------------------------------------------------- challenges
+
+
+def test_challenges_need_sign_in():
+    assert client.post("/challenges", json={}).status_code == 401
+    assert client.get("/challenges").status_code == 401
+    assert client.get("/online-games").status_code == 401
+
+
+def test_only_friends_can_be_challenged(make_player):
+    ann, bob = make_player("Ann"), make_player("Bob")
+    response = client.post(
+        "/challenges", json={"opponent_id": bob.id}, headers=ann.headers
+    )
+    assert response.status_code == 403
+    befriend(ann, bob)
+    response = client.post(
+        "/challenges",
+        json={"opponent_id": bob.id, "color": "black"},
+        headers=ann.headers,
+    )
+    assert response.status_code == 201
+    code = response.json()["code"]
+    assert len(code) >= 16
+    incoming = client.get("/challenges", headers=bob.headers).json()["incoming"]
+    assert [c["code"] for c in incoming] == [code]
+    assert incoming[0]["challenger"]["id"] == ann.id
+
+
+def test_a_friend_challenge_is_private(make_player):
+    ann, bob, eve = make_player("Ann"), make_player("Bob"), make_player("Eve")
+    befriend(ann, bob)
+    code = online.create_challenge(ann.id, bob.id, "white")["code"]
+    assert client.get(f"/challenges/{code}", headers=eve.headers).status_code == 404
+    assert (
+        client.post(f"/challenges/{code}/accept", headers=eve.headers).status_code
+        == 404
+    )
+    assert (
+        client.get(f"/challenges/{code}", headers=bob.headers).json()["status"]
+        == "open"
+    )
+
+
+def test_a_link_challenge_starts_a_game(make_player):
+    ann, bob = make_player("Ann"), make_player("Bob")
+    code = client.post(
+        "/challenges", json={"color": "white"}, headers=ann.headers
+    ).json()["code"]
+    assert (
+        client.post(f"/challenges/{code}/accept", headers=ann.headers).status_code
+        == 400
+    )
+    response = client.post(f"/challenges/{code}/accept", headers=bob.headers)
+    assert response.status_code == 200
+    started = response.json()
+    assert started["white"]["id"] == ann.id
+    assert started["black"]["id"] == bob.id
+    assert started["status"] == "playing"
+    assert started["turn"] == "white"
+    again = client.post(f"/challenges/{code}/accept", headers=bob.headers)
+    assert again.status_code == 404
+    assert (
+        client.get("/online-games", headers=ann.headers).json()["games"][0]["id"]
+        == (started["id"])
+    )
+    assert (
+        client.get(f"/online-games/{started['id']}", headers=bob.headers).status_code
+        == 200
+    )
+
+
+def test_decline_and_cancel(make_player):
+    ann, bob = make_player("Ann"), make_player("Bob")
+    befriend(ann, bob)
+    first = online.create_challenge(ann.id, bob.id, "random")["code"]
+    assert client.delete(f"/challenges/{first}", headers=bob.headers).status_code == 204
+    assert (
+        client.get(f"/challenges/{first}", headers=ann.headers).json()["status"]
+        == "declined"
+    )
+    second = online.create_challenge(ann.id, bob.id, "random")["code"]
+    assert (
+        client.delete(f"/challenges/{second}", headers=ann.headers).status_code == 204
+    )
+    assert (
+        client.post(f"/challenges/{second}/accept", headers=bob.headers).status_code
+        == 404
+    )
+
+
+def test_too_many_open_challenges(make_player, monkeypatch):
+    monkeypatch.setattr(online, "MAX_OPEN_CHALLENGES", 1)
+    ann = make_player("Ann")
+    assert client.post("/challenges", json={}, headers=ann.headers).status_code == 201
+    assert client.post("/challenges", json={}, headers=ann.headers).status_code == 429
+
+
+def test_changes_from_another_site_are_refused(make_player):
+    ann = make_player("Ann")
+    evil = {**ann.cookie, "Origin": "https://evil.example"}
+    assert client.post("/challenges", json={}, headers=evil).status_code == 403
+    assert (
+        client.patch("/me", json={"display_name": "Hacked"}, headers=evil).status_code
+        == 403
+    )
+    # Reading is fine, and every answer carries the safety headers.
+    response = client.get("/me", headers=evil)
+    assert response.status_code == 200
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+# --------------------------------------------------------------- game rules
+
+
+def test_only_the_side_to_move_can_move(game):
+    white, black, started = game
+    with pytest.raises(online.OnlineError, match="not your turn"):
+        online.play(black.id, started["id"], "e7e5", 0)
+    with pytest.raises(online.OnlineError, match="out of date"):
+        online.play(white.id, started["id"], "e2e4", 3)
+    with pytest.raises(online.OnlineError, match="illegal"):
+        online.play(white.id, started["id"], "e2e5", 0)
+    after = online.play(white.id, started["id"], "e2e4", 0)
+    assert after["moves"] == ["e2e4"]
+    assert after["turn"] == "black"
+
+
+def test_strangers_cannot_see_or_move(game, make_player):
+    _, _, started = game
+    eve = make_player("Eve")
+    with pytest.raises(online.OnlineError, match="no such game"):
+        online.get_game(eve.id, started["id"])
+    with pytest.raises(online.OnlineError, match="no such game"):
+        online.play(eve.id, started["id"], "e2e4", 0)
+
+
+def test_checkmate_moves_both_ratings(game):
+    white, black, started = game
+    for ply, move in enumerate(["f2f3", "e7e5", "g2g4"]):
+        player = white if ply % 2 == 0 else black
+        online.play(player.id, started["id"], move, ply)
+    over = online.play(black.id, started["id"], "d8h4", 3)
+    assert over["status"] == "finished"
+    assert over["winner"] == "black"
+    assert over["reason"] == "checkmate"
+    assert (over["white_change"], over["black_change"]) == (-16, 16)
+    assert (rating(white), rating(black)) == (1184, 1216)
+    with pytest.raises(online.OnlineError, match="over"):
+        online.play(white.id, started["id"], "a2a3", 4)
+    profile = client.get(f"/users/{black.id}", headers=white.headers).json()
+    assert (profile["wins"], profile["losses"]) == (1, 0)
+
+
+def test_resign(game):
+    white, black, started = game
+    over = online.resign(white.id, started["id"])
+    assert (over["winner"], over["reason"]) == ("black", "resignation")
+
+
+def test_draw_by_agreement(game):
+    white, black, started = game
+    offered = online.draw(white.id, started["id"], "offer")
+    assert offered["draw_offer"] == "white"
+    with pytest.raises(online.OnlineError):
+        online.draw(white.id, started["id"], "accept")  # not your own offer
+    declined = online.draw(black.id, started["id"], "decline")
+    assert declined["draw_offer"] is None
+    online.draw(black.id, started["id"], "offer")
+    # Offering back when they already offered accepts.
+    over = online.draw(white.id, started["id"], "offer")
+    assert (over["status"], over["winner"], over["reason"]) == (
+        "finished",
+        None,
+        "agreement",
+    )
+    assert over["white_change"] == 0
+
+
+def test_a_move_answers_a_draw_offer(game):
+    white, black, started = game
+    online.draw(black.id, started["id"], "offer")
+    assert online.play(white.id, started["id"], "e2e4", 0)["draw_offer"] is None
+
+
+# ---------------------------------------------------------------- the socket
+
+
+def receive(ws, kind):
+    """The next message of this type, skipping the others."""
+    for _ in range(20):
+        message = ws.receive_json()
+        if message["type"] == kind:
+            return message
+    raise AssertionError(f"no {kind} message")
+
+
+def test_socket_needs_our_site_and_a_session(make_player):
+    ann = make_player("Ann")
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect(
+            "/ws", headers={**ann.cookie, "Origin": "https://evil.example"}
+        ):
+            pass
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect("/ws", headers={"Origin": SITE}):
+            pass
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect(
+            "/ws", headers={"Cookie": f"{COOKIE_NAME}=nope", "Origin": SITE}
+        ):
+            pass
+
+
+def test_socket_says_hello_and_answers_pings(make_player):
+    ann = make_player("Ann")
+    with ann.socket() as ws:
+        assert ws.receive_json() == {
+            "type": "hello",
+            "user": {"id": ann.id, "display_name": "Ann"},
+        }
+        ws.send_json({"type": "ping"})
+        assert ws.receive_json() == {"type": "pong"}
+        ws.send_text("not json")
+        assert ws.receive_json()["detail"] == "bad message"
+        ws.send_json({"type": "move", "game": 1, "move": "e2e4", "ply": 0, "extra": 1})
+        assert ws.receive_json()["detail"] == "bad message"
+
+
+def test_moves_and_chat_reach_both_players(game):
+    white, black, started = game
+    game_id = started["id"]
+    with white.socket() as w, black.socket() as b:
+        receive(w, "hello")
+        receive(b, "hello")
+        w.send_json({"type": "join", "game": game_id})
+        assert receive(w, "game")["presence"] == {"white": True, "black": False}
+        b.send_json({"type": "join", "game": game_id})
+        receive(b, "game")
+        assert receive(w, "presence")["presence"] == {"white": True, "black": True}
+
+        w.send_json({"type": "move", "game": game_id, "move": "e2e4", "ply": 0})
+        for ws in (w, b):
+            update = receive(ws, "game")
+            assert update["game"]["moves"] == ["e2e4"]
+            assert update["last"] == {"move": "e2e4", "by": white.id}
+
+        # Control and direction-faking characters are removed.
+        b.send_json({"type": "chat", "game": game_id, "text": "  good‮ luck\x00!  "})
+        for ws in (w, b):
+            line = receive(ws, "chat")
+            assert (line["text"], line["from"], line["name"]) == (
+                "good luck!",
+                black.id,
+                "Black test",
+            )
+
+
+def test_chat_history_is_kept_only_in_memory(game):
+    white, black, started = game
+    game_id = started["id"]
+    with white.socket() as w:
+        receive(w, "hello")
+        w.send_json({"type": "join", "game": game_id})
+        receive(w, "game")
+        w.send_json({"type": "chat", "game": game_id, "text": "hello there"})
+        receive(w, "chat")
+    with black.socket() as b:
+        receive(b, "hello")
+        b.send_json({"type": "join", "game": game_id})
+        history = receive(b, "chat_history")["messages"]
+        assert [m["text"] for m in history] == ["hello there"]
+    with migrate.connect() as conn:
+        tables = conn.execute(
+            "SELECT table_name FROM information_schema.tables"
+            " WHERE table_schema = 'public' AND table_name ILIKE '%%chat%%'"
+        ).fetchall()
+    assert tables == []
+
+
+def test_chat_needs_the_game_and_is_rate_limited(game):
+    white, _, started = game
+    game_id = started["id"]
+    with white.socket() as w:
+        receive(w, "hello")
+        w.send_json({"type": "chat", "game": game_id, "text": "hi"})
+        assert receive(w, "error")["detail"] == "join the game first"
+        w.send_json({"type": "join", "game": game_id})
+        receive(w, "game")
+        for _ in range(live.CHAT_LIMIT[0]):
+            w.send_json({"type": "chat", "game": game_id, "text": "spam"})
+            receive(w, "chat")
+        w.send_json({"type": "chat", "game": game_id, "text": "spam"})
+        assert receive(w, "error")["detail"] == "slow down a little"
+
+
+def test_a_flood_closes_the_socket(make_player, monkeypatch):
+    monkeypatch.setattr(live, "FLOOD_LIMIT", (3, 10.0))
+    ann = make_player("Ann")
+    with ann.socket() as ws:
+        receive(ws, "hello")
+        for _ in range(3):
+            ws.send_json({"type": "ping"})
+            receive(ws, "pong")
+        ws.send_json({"type": "ping"})
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_json()
+
+
+def test_joining_someone_elses_game_fails(game, make_player):
+    _, _, started = game
+    eve = make_player("Eve")
+    with eve.socket() as ws:
+        receive(ws, "hello")
+        ws.send_json({"type": "join", "game": started["id"]})
+        assert receive(ws, "error")["detail"] == "no such game"
+
+
+def test_claim_a_win_when_the_opponent_has_left(game, monkeypatch):
+    white, black, started = game
+    game_id = started["id"]
+    with white.socket() as w:
+        receive(w, "hello")
+        w.send_json({"type": "join", "game": game_id})
+        receive(w, "game")
+        w.send_json({"type": "claim", "game": game_id})
+        assert (
+            receive(w, "error")["detail"]
+            == "your opponent has not been gone long enough"
+        )
+        monkeypatch.setattr(live, "AWAY_BEFORE_CLAIM", 0.0)
+        w.send_json({"type": "claim", "game": game_id})
+        over = receive(w, "game")["game"]
+        assert (over["winner"], over["reason"]) == ("white", "abandoned")
+
+
+def test_a_challenge_reaches_the_friend_at_once(make_player):
+    ann, bob = make_player("Ann"), make_player("Bob")
+    befriend(ann, bob)
+    with bob.socket() as b:
+        receive(b, "hello")
+        assert client.get("/friends", headers=ann.headers).json()["friends"][0][
+            "online"
+        ]
+        client.post("/challenges", json={"opponent_id": bob.id}, headers=ann.headers)
+        note = receive(b, "challenge")
+        assert note["challenge"]["challenger"]["id"] == ann.id
+    assert not client.get("/friends", headers=ann.headers).json()["friends"][0][
+        "online"
+    ]
+
+
+def test_signing_out_closes_the_socket(make_player):
+    ann = make_player("Ann")
+    with ann.socket() as ws:
+        receive(ws, "hello")
+        assert client.post("/logout", headers=ann.headers).status_code == 204
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_json()
+
+
+def test_clean_chat():
+    assert live.clean_chat("a\tb\nc") == "a b c"
+    assert live.clean_chat("x" * 500) == "x" * live.CHAT_LENGTH
+    assert live.clean_chat("​‮") == ""
+    assert live.clean_chat("नमस्ते 🙂") == "नमस्ते 🙂"

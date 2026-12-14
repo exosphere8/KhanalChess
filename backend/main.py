@@ -2,11 +2,12 @@ import os
 import secrets
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
-from backend import friends, games, google_auth, players, sessions, users
+from backend import friends, games, google_auth, live, online, players, sessions, users
 from backend.db import db_available
 from backend.game import validate_move
 from backend.session_cookie import (
@@ -22,6 +23,25 @@ from backend.session_cookie import (
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
 
 app = FastAPI(title="KhanalChess")
+
+UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+@app.middleware("http")
+async def same_site_only(request: Request, call_next):
+    """Refuse a change sent by a page on another site. The SameSite=Lax
+    cookie already stops most of these; this is a second lock."""
+    origin = request.headers.get("origin")
+    if (
+        request.method in UNSAFE_METHODS
+        and origin is not None
+        and origin not in live.allowed_origins()
+    ):
+        return JSONResponse(status_code=403, content={"detail": "wrong origin"})
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 class MoveRequest(BaseModel):
@@ -40,6 +60,12 @@ class GameMoveRequest(BaseModel):
 
 class FriendRequest(BaseModel):
     user_id: int
+
+
+class ChallengeRequest(BaseModel):
+    # A friend to challenge; leave it out for a link anyone can accept.
+    opponent_id: int | None = None
+    color: Literal["white", "black", "random"] = "random"
 
 
 class RenameRequest(BaseModel):
@@ -171,7 +197,10 @@ def _friend_error(error: friends.FriendError) -> HTTPException:
 @app.get("/friends")
 def friend_list(request: Request):
     user = signed_in_user(request)
-    return friends.overview(user["id"])
+    lists = friends.overview(user["id"])
+    for friend in lists["friends"]:
+        friend["online"] = live.hub.is_online(friend["id"])
+    return lists
 
 
 @app.post("/friends/requests")
@@ -202,10 +231,11 @@ def remove_friend(user_id: int, request: Request):
 
 
 @app.post("/logout", status_code=204)
-def logout(request: Request):
+async def logout(request: Request):
     token = request.cookies.get(COOKIE_NAME)
     if token:
         sessions.delete(token)
+        await live.hub.close_session(token)
     response = Response(status_code=204)
     clear_session_cookie(response)
     return response
@@ -245,3 +275,95 @@ def google_callback(
     set_session_cookie(response, token)
     clear_state_cookie(response)
     return response
+
+
+# Online play. Challenges and games are plain requests; the live socket
+# at /ws sends each change to both players at once (backend/live.py).
+
+
+def _online_error(error: online.OnlineError) -> HTTPException:
+    return HTTPException(status_code=error.status, detail=error.detail)
+
+
+@app.websocket("/ws")
+async def live_socket(websocket: WebSocket):
+    await live.serve(websocket)
+
+
+@app.post("/challenges", status_code=201)
+async def new_challenge(body: ChallengeRequest, request: Request):
+    user = await run_in_threadpool(signed_in_user, request)
+    try:
+        challenge = await run_in_threadpool(
+            online.create_challenge, user["id"], body.opponent_id, body.color
+        )
+    except online.OnlineError as error:
+        raise _online_error(error) from None
+    if body.opponent_id is not None:
+        await live.hub.send_user(
+            body.opponent_id, {"type": "challenge", "challenge": challenge}
+        )
+    return challenge
+
+
+@app.get("/challenges")
+def challenge_list(request: Request):
+    user = signed_in_user(request)
+    return online.list_challenges(user["id"])
+
+
+@app.get("/challenges/{code}")
+def challenge(code: str, request: Request):
+    user = signed_in_user(request)
+    try:
+        return online.get_challenge(user["id"], code[:40])
+    except online.OnlineError as error:
+        raise _online_error(error) from None
+
+
+@app.post("/challenges/{code}/accept")
+async def accept_challenge(code: str, request: Request):
+    user = await run_in_threadpool(signed_in_user, request)
+    try:
+        game, challenger = await run_in_threadpool(
+            online.accept_challenge, user["id"], code[:40]
+        )
+    except online.OnlineError as error:
+        raise _online_error(error) from None
+    await live.hub.send_user(
+        challenger,
+        {"type": "challenge_accepted", "code": code, "game": game, "by": user},
+    )
+    return game
+
+
+@app.delete("/challenges/{code}", status_code=204)
+async def close_challenge(code: str, request: Request):
+    """Decline a challenge to you, or cancel your own."""
+    user = await run_in_threadpool(signed_in_user, request)
+    try:
+        challenge, other = await run_in_threadpool(
+            online.close_challenge, user["id"], code[:40]
+        )
+    except online.OnlineError as error:
+        raise _online_error(error) from None
+    if other is not None:
+        await live.hub.send_user(
+            other, {"type": "challenge_closed", "challenge": challenge}
+        )
+    return Response(status_code=204)
+
+
+@app.get("/online-games")
+def online_games(request: Request):
+    user = signed_in_user(request)
+    return {"games": online.my_games(user["id"])}
+
+
+@app.get("/online-games/{game_id}")
+def online_game(game_id: int, request: Request):
+    user = signed_in_user(request)
+    try:
+        return online.get_game(user["id"], game_id)
+    except online.OnlineError as error:
+        raise _online_error(error) from None
