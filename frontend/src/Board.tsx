@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { colorOf, squareName, type Squares } from "./fen";
 import Piece, { PieceDefs, type PieceType } from "./Pieces";
+import { useSettings } from "./settings";
 
 const NAMES: Record<string, string> = {
   k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn",
@@ -8,6 +9,9 @@ const NAMES: Record<string, string> = {
 
 // A move to slide on screen: from and to as board indexes.
 export type Glide = { from: number; to: number };
+
+// An arrow drawn on the board, from one square to another.
+export type Arrow = { from: number; to: number };
 
 type BoardProps = {
   squares: Squares;
@@ -22,6 +26,12 @@ type BoardProps = {
   moveKey: number;
   flipped: boolean;
   disabled: boolean;
+  // A move planned for when it is your turn, shown in its own colour.
+  premove?: [number, number] | null;
+  // Squares to point out, as a puzzle hint does.
+  marked?: number[];
+  // Arrows the game draws, such as a suggested move.
+  arrows?: Arrow[];
   // Squares whose piece the player may pick up and drag.
   canDrag: (index: number) => boolean;
   onSquare: (index: number) => void;
@@ -34,7 +44,21 @@ type BoardProps = {
 const DRAG_START = 5;
 
 export default function Board(props: BoardProps) {
-  const { squares, selected, lastMove, targets, check, glides, moveKey, flipped, disabled } = props;
+  const { squares, selected, lastMove, targets, check, moveKey, flipped, disabled } = props;
+  const settings = useSettings();
+  const glides = settings.animation ? props.glides : [];
+  // Your own notes on the board: right-click a square to ring it, or
+  // right-drag from one square to another to draw an arrow. A left click,
+  // or the next move, clears them.
+  const [rings, setRings] = useState<number[]>([]);
+  const [drawn, setDrawn] = useState<Arrow[]>([]);
+  const [noteKey, setNoteKey] = useState(moveKey);
+  const rightFrom = useRef<number | null>(null);
+  if (noteKey !== moveKey) {
+    setNoteKey(moveKey);
+    setRings([]);
+    setDrawn([]);
+  }
   const board = useRef<HTMLDivElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
   const press = useRef<{ index: number; x: number; y: number; dragging: boolean } | null>(null);
@@ -59,7 +83,37 @@ export default function Board(props: BoardProps) {
     if (dragFrom !== null && ghost.current) moveGhost(pointer.current.x, pointer.current.y);
   }, [dragFrom]);
 
+  function squareAt(x: number, y: number): number {
+    const target = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-index]");
+    return target ? Number(target.dataset.index) : -1;
+  }
+
+  function onRightUp(event: PointerEvent) {
+    const from = rightFrom.current;
+    rightFrom.current = null;
+    if (from === null) return;
+    const to = squareAt(event.clientX, event.clientY);
+    if (to < 0) return;
+    if (to === from) {
+      setRings((list) => (list.includes(to) ? list.filter((i) => i !== to) : [...list, to]));
+    } else {
+      setDrawn((list) =>
+        list.some((a) => a.from === from && a.to === to)
+          ? list.filter((a) => !(a.from === from && a.to === to))
+          : [...list, { from, to }],
+      );
+    }
+  }
+
   function onPointerDown(event: PointerEvent, index: number) {
+    if (event.button === 2) {
+      rightFrom.current = index;
+      return;
+    }
+    if (event.button === 0 && (rings.length || drawn.length)) {
+      setRings([]);
+      setDrawn([]);
+    }
     // A new press: a click left over from the last drag no longer counts.
     skipClick.current = false;
     if (disabled || event.button !== 0 || !props.canDrag(index)) return;
@@ -81,15 +135,16 @@ export default function Board(props: BoardProps) {
   }
 
   function onPointerUp(event: PointerEvent) {
+    if (event.button === 2) {
+      onRightUp(event);
+      return;
+    }
     const p = press.current;
     press.current = null;
     if (!p?.dragging) return;
     skipClick.current = true;
     setDragFrom(null);
-    const target = document
-      .elementFromPoint(event.clientX, event.clientY)
-      ?.closest<HTMLElement>("[data-index]");
-    const to = target ? Number(target.dataset.index) : -1;
+    const to = squareAt(event.clientX, event.clientY);
     if (to >= 0 && to !== p.index) props.onDrop(p.index, to);
   }
 
@@ -98,8 +153,19 @@ export default function Board(props: BoardProps) {
       skipClick.current = false;
       return;
     }
+    if (disabled) return;
     props.onSquare(index);
   }
+
+  // Square centres in a 0-8 grid, for the arrows.
+  const centre = (index: number) => {
+    const { row, col } = screen(index);
+    return { x: col + 0.5, y: row + 0.5 };
+  };
+  const arrows = [
+    ...(props.arrows ?? []).map((a) => ({ ...a, kind: "game" })),
+    ...drawn.map((a) => ({ ...a, kind: "mine" })),
+  ];
 
   const dragPiece = dragFrom !== null ? squares[dragFrom] : "";
 
@@ -113,8 +179,10 @@ export default function Board(props: BoardProps) {
       onPointerUp={onPointerUp}
       onPointerCancel={() => {
         press.current = null;
+        rightFrom.current = null;
         setDragFrom(null);
       }}
+      onContextMenu={(event) => event.preventDefault()}
     >
       <PieceDefs />
       {squares.map((_, position) => {
@@ -128,6 +196,9 @@ export default function Board(props: BoardProps) {
         if (index === selected) classes.push("selected");
         if (lastMove?.includes(index)) classes.push("last");
         if (index === check) classes.push("check");
+        if (props.premove?.includes(index)) classes.push("premove");
+        if (props.marked?.includes(index)) classes.push("marked");
+        if (rings.includes(index)) classes.push("ringed");
         const label = color
           ? `${name}, ${color === "w" ? "white" : "black"} ${NAMES[piece.toLowerCase()]}`
           : name;
@@ -149,12 +220,16 @@ export default function Board(props: BoardProps) {
             className={classes.join(" ")}
             aria-label={label}
             aria-pressed={index === selected}
-            disabled={disabled}
+            aria-disabled={disabled || undefined}
             onClick={() => onClick(index)}
             onPointerDown={(event) => onPointerDown(event, index)}
           >
-            {position % 8 === 0 && <span className="coord rank" aria-hidden="true">{name[1]}</span>}
-            {position >= 56 && <span className="coord file" aria-hidden="true">{name[0]}</span>}
+            {settings.coordinates && position % 8 === 0 && (
+              <span className="coord rank" aria-hidden="true">{name[1]}</span>
+            )}
+            {settings.coordinates && position >= 56 && (
+              <span className="coord file" aria-hidden="true">{name[0]}</span>
+            )}
             {color && index !== dragFrom && (
               <span
                 key={glide ? `${moveKey}` : "still"}
@@ -164,12 +239,42 @@ export default function Board(props: BoardProps) {
                 <Piece type={piece.toLowerCase() as PieceType} color={color} />
               </span>
             )}
-            {targets.has(index) && (
+            {settings.hints && targets.has(index) && (
               <span className={color ? "hint capture" : "hint"} aria-hidden="true" />
             )}
           </button>
         );
       })}
+      {arrows.length > 0 && (
+        <svg className="board-arrows" viewBox="0 0 8 8" aria-hidden="true">
+          <defs>
+            <marker id="kc-arrow-mine" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto">
+              <path d="M0 0L10 5L0 10Z" className="arrow-head mine" />
+            </marker>
+            <marker id="kc-arrow-game" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto">
+              <path d="M0 0L10 5L0 10Z" className="arrow-head game" />
+            </marker>
+          </defs>
+          {arrows.map((arrow) => {
+            const a = centre(arrow.from);
+            const b = centre(arrow.to);
+            const length = Math.hypot(b.x - a.x, b.y - a.y);
+            // Stop short so the head sits inside the target square.
+            const end = { x: b.x - ((b.x - a.x) / length) * 0.38, y: b.y - ((b.y - a.y) / length) * 0.38 };
+            return (
+              <line
+                key={`${arrow.kind}-${arrow.from}-${arrow.to}`}
+                className={`arrow ${arrow.kind}`}
+                x1={a.x}
+                y1={a.y}
+                x2={end.x}
+                y2={end.y}
+                markerEnd={`url(#kc-arrow-${arrow.kind})`}
+              />
+            );
+          })}
+        </svg>
+      )}
       {dragFrom !== null && colorOf(dragPiece) && (
         <div ref={ghost} className="drag-ghost" aria-hidden="true">
           <Piece type={dragPiece.toLowerCase() as PieceType} color={colorOf(dragPiece)!} />

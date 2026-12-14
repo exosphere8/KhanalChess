@@ -96,24 +96,16 @@ h2, .player-name, .panel-title, .about .signature, .btn-play, .profile-link-name
 }
 .btn-play:hover, .btn-play:focus-visible { background: #F7C462; color: #06323C; }
 
-/* The logo sits over a soft gold glow; it stays still, so slow devices
-   do not repaint it every frame. */
-.menu .logo { filter: drop-shadow(0 10px 18px rgb(244 176 62 / 0.3)); }
-
-/* The battle unicorn greets signed-out visitors (issue #69). It floats
-   gently, its horn catches the light, and it bows when the visitor
-   points at "Sign in to play". Only the inner group moves, so the
-   menu's own fade-in on the svg still runs. */
-.unicorn { display: block; height: 11rem; margin: 0 auto; overflow: visible; filter: drop-shadow(0 10px 18px rgb(244 176 62 / 0.3)); }
-.unicorn-body {
-  transform-box: fill-box; transform-origin: 50% 100%;
-  animation: float 4s ease-in-out infinite;
-  transition: rotate 450ms cubic-bezier(0.3, 1.4, 0.5, 1);
-}
-.unicorn-shine { animation: shine 3.2s ease-in-out infinite; }
-.menu:has(.btn-sign-in:is(:hover, :focus-visible)) .unicorn-body { rotate: -14deg; }
-@keyframes float { 50% { translate: 0 -1.2px; } }
-@keyframes shine { 0%, 60%, 100% { opacity: 0.15; } 75% { opacity: 0.95; } }
+/* The gold bishop hovers over the menu: it floats up and down while its
+   shadow on the "floor" grows and fades. Only the inner svg moves, so the
+   menu's own fade-in still runs on the wrapper. */
+.hover-bishop { position: relative; display: grid; justify-items: center; padding-bottom: 1.1rem; }
+.hover-bishop .logo { height: 9rem; filter: drop-shadow(0 10px 18px rgb(244 176 62 / 0.32)); animation: hover-up 3.6s ease-in-out infinite; }
+.hover-bishop .bishop-shadow { position: absolute; bottom: 0; width: 5.5rem; height: 0.7rem; border-radius: 50%; background: radial-gradient(closest-side, rgb(3 30 36 / 0.55), transparent); animation: hover-shadow 3.6s ease-in-out infinite; }
+.menu:has(.btn-sign-in:is(:hover, :focus-visible)) .hover-bishop .logo { animation-duration: 1.4s; }
+.menu:has(.btn-sign-in:is(:hover, :focus-visible)) .hover-bishop .bishop-shadow { animation-duration: 1.4s; }
+@keyframes hover-up { 0%, 100% { translate: 0 0; } 50% { translate: 0 -12px; } }
+@keyframes hover-shadow { 0%, 100% { scale: 1; opacity: 1; } 50% { scale: 0.7; opacity: 0.55; } }
 
 /* The menu fades up in order when it opens. */
 .menu > * { animation: rise 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -127,8 +119,7 @@ h2, .player-name, .panel-title, .about .signature, .btn-play, .profile-link-name
 @keyframes rise { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .menu > *, .glide, .unicorn-body, .unicorn-shine { animation: none; }
-  .unicorn-body, .menu:has(.btn-sign-in:is(:hover, :focus-visible)) .unicorn-body { transition: none; rotate: none; }
+  .menu > *, .glide, .hover-bishop .logo, .hover-bishop .bishop-shadow { animation: none; }
   .btn { transition: none; }
 }
 
@@ -192,7 +183,19 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 /* A king in check glows red from underneath. */
 .square.check { background-image: radial-gradient(circle, rgb(255 70 70 / 0.95) 0%, rgb(230 40 40 / 0.55) 40%, transparent 72%); }
 .square:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 1; }
-.square:disabled { cursor: default; }
+.square:disabled, .square[aria-disabled="true"] { cursor: default; }
+/* A planned premove, a puzzle hint, and your own ringed squares. */
+.square.premove { box-shadow: inset 0 0 0 100vmax rgb(120 200 255 / 0.38); }
+.square.marked { box-shadow: inset 0 0 0 0.25rem var(--accent), inset 0 0 0 100vmax rgb(244 176 62 / 0.25); }
+.square.ringed::before { content: ""; position: absolute; inset: 5%; z-index: 4; border: 0.22rem solid rgb(120 220 140 / 0.85); border-radius: 50%; pointer-events: none; }
+
+/* Arrows over the board: yours in green, the game's own in gold. */
+.board-arrows { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; pointer-events: none; }
+.arrow { stroke-width: 0.17; stroke-linecap: round; opacity: 0.85; }
+.arrow.mine { stroke: rgb(120 220 140); }
+.arrow.game { stroke: var(--accent); }
+.arrow-head.mine { fill: rgb(120 220 140); }
+.arrow-head.game { fill: var(--accent); }
 
 /* Pieces sit in a wrapper the size of the square, so a slide of 100% moves
    exactly one square. */
@@ -287,6 +290,40 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .move-no { color: var(--muted); }
 .move { justify-self: start; padding: 0 0.3rem; border-radius: 0.3rem; }
 .move.current { background: var(--accent); color: #06323C; font-weight: 700; }
+button.move { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+button.move:hover { background: rgb(241 236 223 / 0.12); }
+button.move.current { background: var(--accent); color: #06323C; }
+
+/* First, back, forward, latest: under the board. */
+.move-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
+.move-nav button { display: grid; place-items: center; min-height: 2.4rem; border: 1px solid #22606C; border-radius: 8px; background: var(--panel); color: var(--text); cursor: pointer; }
+.move-nav button:hover, .move-nav button:focus-visible { border-color: var(--accent); color: var(--accent); }
+.move-nav button:disabled { opacity: 0.35; cursor: default; color: var(--text); border-color: #22606C; }
+.move-nav svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.viewing-note { margin: 0; color: var(--accent); font-size: 0.95rem; text-align: center; }
+.viewing-note button { margin-left: 0.4rem; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+/* The opening being played, under the status. */
+.opening { margin: 0; color: var(--muted); font-family: "Lora", serif; font-style: italic; font-size: 0.98rem; text-align: center; }
+.opening b { margin-right: 0.35rem; color: var(--accent); font-family: "Source Sans 3", sans-serif; font-style: normal; font-weight: 600; font-size: 0.85rem; letter-spacing: 0.04em; }
+
+/* Pieces a player has taken, beside their name. */
+.taken { display: inline-flex; align-items: center; min-width: 0; overflow: hidden; }
+.taken-piece { position: relative; flex: none; width: 1.05rem; height: 1.05rem; }
+.taken-piece.same { margin-left: -0.55rem; }
+.taken-piece .piece { inset: 0; width: 100%; height: 100%; }
+.taken-plus { margin-left: 0.3rem; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+
+/* The card at the end of a game. */
+.game-over { position: relative; text-align: center; }
+.game-over-crown { margin: 0; color: var(--accent); font-size: 2.6rem; line-height: 1; }
+.game-over.loss .game-over-crown { color: var(--muted); }
+.game-over-rating { margin: 0.25rem 0 0; color: var(--text); font-size: 1.05rem; font-weight: 600; }
+.game-over-actions { display: grid; gap: 0.6rem; margin-top: 1.25rem; }
+.game-over-actions .btn { width: 100%; margin: 0; }
+.dialog-close { position: absolute; top: 0.6rem; right: 0.6rem; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.dialog-close:hover, .dialog-close:focus-visible { background: rgb(241 236 223 / 0.1); color: var(--text); }
+.dialog-close svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 
 .chat-feed { display: flex; flex-direction: column; gap: 0.4rem; flex: 1 1 auto; min-height: 4rem; max-height: 12rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .chat-msg { max-width: 85%; padding: 0.3rem 0.6rem; border-radius: 0.75rem; line-height: 1.25; overflow-wrap: anywhere; }
@@ -312,7 +349,7 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 }
 
 /* The New game panel, over a dimmed screen. */
-.dialog-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 1rem; background: rgb(3 30 36 / 0.7); animation: fade 150ms ease-out; }
+.dialog-backdrop { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 1rem; background: rgb(3 30 36 / 0.7); animation: fade 150ms ease-out; }
 .dialog { width: min(100%, 24rem); padding: 1.25rem 1.25rem 1.5rem; border: 1px solid #22606C; border-radius: 14px; background: var(--panel); box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.45); animation: pop 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .dialog h2 { margin: 0 0 0.5rem; color: var(--accent); font-size: 2.2rem; text-align: center; }
 .dialog-label { margin: 1rem 0 0.4rem; color: var(--muted); font-size: 0.9rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -484,14 +521,14 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
 .with-tabs { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
 .tab-bar {
   position: fixed; inset: auto 0 0; z-index: 30;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(6, 1fr);
   padding: 0.35rem max(0.25rem, calc((100vw - 38rem) / 2)) calc(0.35rem + env(safe-area-inset-bottom));
   border-top: 1px solid #22606C; background: #06323C;
 }
 .tab {
   display: flex; flex-direction: column; align-items: center; gap: 0.15rem;
   padding: 0.35rem 0; border-radius: 10px;
-  color: var(--muted); font-size: 0.8rem; font-weight: 600; text-decoration: none;
+  min-width: 0; color: var(--muted); font-size: 0.78rem; font-weight: 600; text-decoration: none;
 }
 .tab:hover, .tab:focus-visible { color: var(--text); }
 .tab[aria-current="page"] { color: var(--accent); }
@@ -575,3 +612,62 @@ svg[viewBox="0 0 24 24"] { width: 1.5rem; height: 1.5rem; fill: none; stroke: cu
   .home-banner, .searching-dot { animation: none; }
   .clock-chevron { transition: none; }
 }
+
+/* Review and analysis: KhanalBot's suggestion and an evaluation bar. */
+.review-btn { width: 100%; margin: 0; }
+.engine { display: flex; flex-direction: column; gap: 0.6rem; }
+.engine-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.engine-row .btn { margin: 0; }
+.engine-best { margin: 0; font-size: 1.1rem; }
+.engine-best strong { color: var(--accent); }
+.engine-eval { margin-left: 0.35rem; padding: 0.1rem 0.45rem; border-radius: 6px; background: #06323C; font-variant-numeric: tabular-nums; font-weight: 600; }
+.eval-bar { height: 0.55rem; overflow: hidden; border-radius: 999px; background: #06323C; box-shadow: inset 0 0 0 1px #22606C; }
+.eval-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #A8701C, #F4B03E 70%, #FFE7B0); transition: width 400ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.engine-note { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.fen { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+.fen code { flex: 1; min-width: 0; overflow-x: auto; padding: 0.4rem 0.5rem; border-radius: 6px; background: #06323C; color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+.fen-form { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.75rem; }
+.fen-form label { color: var(--muted); font-size: 0.9rem; }
+.fen-form div { display: flex; gap: 0.5rem; }
+.fen-form input { flex: 1; min-width: 0; padding: 0.5rem 0.6rem; border: 1px solid #22606C; border-radius: 8px; background: #06323C; color: var(--text); font: inherit; font-size: 0.9rem; }
+.fen-form input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Settings: a switch per row, and the account's danger zone. */
+.settings-list { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.switch-row { display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1rem; border: 1px solid #22606C; border-radius: 12px; background: var(--panel); cursor: pointer; }
+.switch-row > span { display: flex; flex: 1; flex-direction: column; gap: 0.15rem; }
+.switch-row strong { font-size: 1.0625rem; font-weight: 600; }
+.switch-row small { color: var(--muted); font-size: 0.9rem; }
+.switch-row input { appearance: none; flex: none; position: relative; width: 2.9rem; height: 1.65rem; margin: 0; border-radius: 999px; background: #06323C; box-shadow: inset 0 0 0 1px #22606C; cursor: pointer; transition: background-color 150ms; }
+.switch-row input::after { content: ""; position: absolute; top: 0.2rem; left: 0.2rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--muted); transition: translate 150ms, background-color 150ms; }
+.switch-row input:checked { background: var(--accent); }
+.switch-row input:checked::after { translate: 1.25rem 0; background: #06323C; }
+.switch-row input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.danger-zone h3 { margin: 0 0 0.4rem; color: #FFB4A8; font-family: "Source Sans 3", sans-serif; font-size: 1.1rem; font-weight: 600; }
+.btn-danger { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; border-color: #D9534F; color: #FFB4A8; }
+.btn-danger:hover:not(:disabled), .btn-danger:focus-visible { border-color: #D9534F; background: #D9534F; color: #fff; }
+.btn-danger:disabled { opacity: 0.45; cursor: default; }
+.dialog-input { width: 100%; margin-top: 0.5rem; padding: 0.6rem 0.75rem; border: 1px solid #22606C; border-radius: 8px; background: #06323C; color: var(--text); font: inherit; font-weight: 600; letter-spacing: 0.08em; text-align: center; }
+.dialog-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Puzzles. */
+.puzzle-stats { display: flex; align-items: center; gap: 1.25rem; padding: 0.25rem 0.5rem; color: var(--muted); }
+.puzzle-stats > span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.puzzle-stats .icon { width: 1.25rem; height: 1.25rem; color: var(--accent); }
+.puzzle-stats strong { color: var(--text); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.puzzle-stats em { font-style: normal; font-weight: 600; }
+.puzzle-stats em.up { color: #8FE3A0; }
+.puzzle-stats em.down { color: #FFB4A8; }
+.puzzle-session { margin-left: auto; font-size: 0.9rem; }
+.puzzle-note.solved { color: #8FE3A0; }
+.puzzle-note.wrong, .puzzle-note.failed { color: #FFB4A8; }
+.puzzle-note.late { color: var(--accent); }
+.puzzle-meta { margin: 0; color: var(--muted); font-size: 0.9rem; text-align: center; }
+
+/* Home: the daily puzzle card. */
+.daily-puzzle { display: flex; align-items: center; gap: 1rem; text-decoration: none; color: inherit; }
+.daily-puzzle:hover, .daily-puzzle:focus-visible { border-color: var(--accent); }
+.daily-puzzle .icon { width: 2.2rem; height: 2.2rem; color: var(--accent); }
+.daily-puzzle > span { display: flex; flex: 1; flex-direction: column; }
+.daily-puzzle strong { font-size: 1.1rem; font-weight: 600; }
+.daily-puzzle small { color: var(--muted); font-size: 0.9rem; }

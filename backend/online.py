@@ -47,6 +47,10 @@ def _board(moves: list[str]) -> chess.Board:
     return board
 
 
+# The side of a finished game whose player has deleted their account.
+DELETED = {"id": None, "display_name": "Deleted player", "rating": None}
+
+
 def _person(conn, user_id: int | None) -> dict | None:
     if user_id is None:
         return None
@@ -238,6 +242,8 @@ def rematch(me: int, game_id: int) -> tuple[str, dict, int, str]:
             raise OnlineError(404, "no such game")
         my_color = _my_color(row, me)
         them = row[2] if my_color == "white" else row[1]
+        if them is None:
+            raise OnlineError(410, "that player has deleted their account")
         # Both players, in id order, so two rematch presses cannot cross.
         conn.execute(
             "SELECT 1 FROM users WHERE id IN (%s, %s) ORDER BY id FOR UPDATE",
@@ -300,7 +306,8 @@ GAME_COLUMNS = (
     " white_change, black_change, time_control, initial_ms, increment_ms,"
     " white_ms, black_ms,"
     # How long the side to move has been thinking, by the database's clock.
-    " (extract(epoch FROM now() - turn_started_at) * 1000)::bigint"
+    " (extract(epoch FROM now() - turn_started_at) * 1000)::bigint,"
+    " coalesce(finished_at, created_at)"
 )
 
 
@@ -315,8 +322,8 @@ def _game_view(conn, row) -> dict:
     board = _board(moves)
     return {
         "id": row[0],
-        "white": _person(conn, row[1]),
-        "black": _person(conn, row[2]),
+        "white": _person(conn, row[1]) or DELETED,
+        "black": _person(conn, row[2]) or DELETED,
         "moves": moves,
         "fen": board.fen(),
         "turn": "white" if board.turn == chess.WHITE else "black",
@@ -327,6 +334,7 @@ def _game_view(conn, row) -> dict:
         "white_change": row[8],
         "black_change": row[9],
         "clock": _clock(row),
+        "played_at": row[16].isoformat(),
     }
 
 
@@ -374,6 +382,23 @@ def _out_of_time(conn, row, color: str) -> None:
         other if can_mate else None,
         "timeout" if can_mate else "timeout vs insufficient material",
     )
+
+
+def resign_all(conn, me: int) -> list[int]:
+    """Resign every game you are playing, in the caller's transaction, as
+    when you delete your account. Returns the games' ids."""
+    rows = conn.execute(
+        f"SELECT {GAME_COLUMNS} FROM online_games WHERE status = 'playing'"
+        " AND (white_id = %s OR black_id = %s) ORDER BY id FOR UPDATE",
+        (me, me),
+    ).fetchall()
+    for row in rows:
+        _finish(conn, row, "black" if row[1] == me else "white", "resignation")
+    return [row[0] for row in rows]
+
+
+def game_views(conn, ids: list[int]) -> list[dict]:
+    return [_game_view(conn, _game_row(conn, "id = %s", (i,))) for i in ids]
 
 
 def _my_color(row, me: int) -> str:

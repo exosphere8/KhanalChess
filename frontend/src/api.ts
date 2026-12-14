@@ -22,6 +22,8 @@ export type ServerGame = {
   rating_change: number | null;
   fen: string;
   rating: number;
+  // When it finished, or began if it has not.
+  played_at?: string;
 };
 
 // How you stand with another player: outgoing means you asked them,
@@ -42,14 +44,16 @@ export type RankedPlayer = Player & { rank: number };
 
 export type Friend = { id: number; display_name: string; rating: number; online?: boolean };
 
-// A player as an online game or a challenge names them.
+// A player as an online game or a challenge names them. In a finished
+// game, a player who has deleted their account has no id or rating.
 export type Person = { id: number; display_name: string; rating: number };
+export type GamePerson = { id: number | null; display_name: string; rating: number | null };
 
 // A game between two players online, as the server keeps it.
 export type OnlineGame = {
   id: number;
-  white: Person;
-  black: Person;
+  white: GamePerson;
+  black: GamePerson;
   moves: string[];
   fen: string;
   turn: "white" | "black";
@@ -60,6 +64,7 @@ export type OnlineGame = {
   white_change: number | null;
   black_change: number | null;
   clock: GameClock | null;
+  played_at?: string;
 };
 
 export type ChallengeColor = "white" | "black" | "random";
@@ -131,6 +136,27 @@ export const startGame = (level: number, side: "white" | "black") =>
 export const playGameMove = (id: number, move: string) =>
   call<{ game: ServerGame; reply: string | null }>(`/games/${id}/moves`, post({ move }));
 export const resignGame = (id: number) => call<ServerGame>(`/games/${id}/resign`, post());
+export const getGame = (id: number) => call<ServerGame>(`/games/${id}`);
+
+// KhanalBot's suggestion on the analysis board. score is in centipawns
+// from White's side; mate counts moves to mate (negative: Black mates).
+export type Suggestion = { move: string; san: string; score: number | null; mate: number | null; depth: number };
+export const suggestMove = (fen: string) => call<Suggestion>("/analyse", post({ fen }));
+
+// Deleting your account: the server needs the word DELETE.
+export const deleteAccount = () =>
+  call<void>("/me", { method: "DELETE", body: JSON.stringify({ confirm: "DELETE" }) });
+
+// Puzzles: a position, the move that gave the chance away, then the
+// winning line. Your puzzle rating moves with each first try.
+export type Puzzle = { id: number; fen: string; moves: string[]; rating: number; themes: string[] };
+export type PuzzleNext = { puzzle: Puzzle; rating: number; solved: number; streak: number };
+export type PuzzleResult = { rating: number; change: number; rated: boolean };
+export const nextPuzzle = () => call<PuzzleNext>("/puzzles/next");
+export const getPuzzle = (id: number) => call<PuzzleNext>(`/puzzles/${id}`);
+export const dailyPuzzle = () => call<PuzzleNext>("/puzzles/daily");
+export const sendPuzzleResult = (id: number, solved: boolean, hinted: boolean) =>
+  call<PuzzleResult>(`/puzzles/${id}/result`, post({ solved, hinted }));
 
 // Players, friends and the leaderboard.
 export const getPlayer = (id: number) => call<Player>(`/users/${id}`);
@@ -139,7 +165,7 @@ export const getPlayer = (id: number) => call<Player>(`/users/${id}`);
 export type PastGame = {
   kind: "bot" | "online";
   id: number;
-  opponent: { id: number | null; display_name: string; rating: number };
+  opponent: { id: number | null; display_name: string; rating: number | null };
   clock: TimeControl | null;
   result: "won" | "lost" | "drawn";
   reason: string | null;

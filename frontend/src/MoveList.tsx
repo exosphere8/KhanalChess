@@ -1,19 +1,50 @@
 import { useEffect, useRef } from "react";
 
-// The moves so far in pairs, "1. e4 e5", scrolled to the newest.
-export default function MoveList({ moves }: { moves: string[] }) {
+type Props = {
+  moves: string[];
+  // The move whose position the board shows (0 is the first move, -1 the
+  // start); the last move when left out.
+  current?: number;
+  // Lets the player click a move to see the board after it.
+  onPick?: (index: number) => void;
+};
+
+// The moves so far in pairs, "1. e4 e5", scrolled to the one shown.
+export default function MoveList({ moves, current = moves.length - 1, onPick }: Props) {
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     const el = list.current;
-    if (el) {
+    if (!el) return;
+    const shown = el.querySelector<HTMLElement>(".move.current");
+    // Scroll the list itself, never the page, to the move shown.
+    if (shown && current < moves.length - 1) {
+      el.scrollLeft = Math.max(0, shown.offsetLeft - el.clientWidth / 2);
+      el.scrollTop = Math.max(0, shown.offsetTop - el.clientHeight / 2);
+    } else {
       el.scrollTop = el.scrollHeight;
       el.scrollLeft = el.scrollWidth;
     }
-  }, [moves.length]);
+  }, [moves.length, current]);
 
   const rows: [string, string | undefined][] = [];
   for (let i = 0; i < moves.length; i += 2) rows.push([moves[i], moves[i + 1]]);
-  const last = moves.length - 1;
+
+  const move = (san: string, index: number) => {
+    const className = index === current ? "move current" : "move";
+    return onPick ? (
+      <button
+        type="button"
+        className={className}
+        aria-label={`${Math.floor(index / 2) + 1}${index % 2 ? "..." : "."} ${san}`}
+        aria-current={index === current || undefined}
+        onClick={() => onPick(index)}
+      >
+        {san}
+      </button>
+    ) : (
+      <span className={className}>{san}</span>
+    );
+  };
 
   return (
     <section className="panel moves-panel" aria-label="Moves">
@@ -25,8 +56,8 @@ export default function MoveList({ moves }: { moves: string[] }) {
           {rows.map(([white, black], row) => (
             <li key={row}>
               <span className="move-no">{row + 1}.</span>
-              <span className={row * 2 === last ? "move current" : "move"}>{white}</span>
-              {black && <span className={row * 2 + 1 === last ? "move current" : "move"}>{black}</span>}
+              {move(white, row * 2)}
+              {black && move(black, row * 2 + 1)}
             </li>
           ))}
         </ol>

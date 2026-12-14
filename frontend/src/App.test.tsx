@@ -42,10 +42,10 @@ describe("App when signed out", () => {
     expect(screen.queryByRole("link", { name: "Play" })).toBeNull();
   });
 
-  it("greets you with the unicorn", async () => {
+  it("greets you with the hovering bishop", async () => {
     signedIn(null);
     render(<App />);
-    expect(await screen.findByRole("img", { name: "KhanalChess unicorn" })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "KhanalChess bishop" })).toBeTruthy();
   });
 
   it("keeps the game closed even when #play is typed", async () => {
@@ -121,11 +121,11 @@ describe("App when signed in", () => {
     const fetchMock = signedInServer();
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Night Pool" })).toBeTruthy();
-    expect(screen.queryByRole("img", { name: "KhanalChess unicorn" })).toBeNull();
     expect(await screen.findByText("1216")).toBeTruthy();
     expect(screen.getByText("1 Dec 2026")).toBeTruthy();
-    const history = screen.getByRole("link", { name: "Ann Example (1250)" });
-    expect(history.getAttribute("href")).toBe("#online/31");
+    const history = screen.getByRole("link", { name: "Review your game against Ann Example" });
+    expect(history.getAttribute("href")).toBe("#review/online/31");
+    expect(screen.getByRole("link", { name: "Review your game against KhanalBot Hard" })).toBeTruthy();
     expect(screen.getByText("+17")).toBeTruthy();
     expect(screen.getByText("KhanalBot Hard")).toBeTruthy();
     expect(screen.getByLabelText("Lost")).toBeTruthy();
