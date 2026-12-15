@@ -151,13 +151,21 @@ def my_home(request: Request):
 def rename_me(body: RenameRequest, request: Request):
     user = signed_in_user(request)
     try:
-        name = players.rename(user["id"], body.display_name)
+        players.rename(user["id"], body.display_name)
     except ValueError:
         raise HTTPException(
             status_code=400,
             detail="use 3 to 24 letters, digits, spaces, dots, dashes or underscores",
         ) from None
-    return {"id": user["id"], "display_name": name}
+    except players.RenameTooSoon as wait:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "message": "you can change your name once every 90 days",
+                "next_name_change_at": wait.next_allowed.isoformat(),
+            },
+        ) from None
+    return users.get(user["id"])
 
 
 @app.delete("/me", status_code=204)

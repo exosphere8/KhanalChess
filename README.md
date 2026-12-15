@@ -47,6 +47,9 @@ on AWS in Sydney.
   by itself that day (backend/puzzles.py); until then a notice on Home and
   a line in Puzzles say what is coming. Pro is set by hand for now (the
   users.plan column), as there are no payments yet.
+- Name changes: your first change is free, any time after you sign in;
+  after a change the next one waits 90 days. The server checks it (PATCH
+  /me answers 403 with the date it opens), and Profile shows that date.
 - Review and analysis: step through any finished game from your history
   with the arrow keys, try your own lines, ask KhanalBot for a move with an
   evaluation bar (POST /analyse), copy or download the PGN, or set up a

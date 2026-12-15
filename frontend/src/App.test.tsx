@@ -195,6 +195,33 @@ describe("App when signed in", () => {
     expect(callsTo(fetchMock, "PATCH", "/me")).toEqual([{ display_name: "Knight Pool" }]);
   });
 
+  it("waits 90 days between name changes", async () => {
+    signedInServer({ "GET /me": { body: { ...ME, next_name_change_at: "2027-03-15T10:00:00+00:00" } } });
+    window.location.hash = "#profile";
+    render(<App />);
+    const button = await screen.findByRole("button", { name: "Change name" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("You can change your name again on 15 March 2027.")).toBeTruthy();
+  });
+
+  it("says when the server refuses a name change as too soon", async () => {
+    signedInServer({
+      "PATCH /me": {
+        status: 403,
+        body: { detail: { message: "you can change your name once every 90 days", next_name_change_at: "2027-03-15T10:00:00+00:00" } },
+      },
+    });
+    window.location.hash = "#profile";
+    render(<App />);
+    expect(await screen.findByText("You can change your name now. After a change, the next one is 90 days later.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Change name" }));
+    fireEvent.change(screen.getByLabelText("Your name on KhanalChess"), { target: { value: "Knight Pool" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "You changed your name recently. You can change it again on 15 March 2027.",
+    );
+  });
+
   it("opens another player's page and sends a friend request", async () => {
     const fetchMock = signedInServer({
       "GET /users/9": { body: player({ id: 9, display_name: "Ann Example", friend_status: "none" }) },

@@ -376,7 +376,14 @@ async def serve(websocket: WebSocket) -> None:
     client = Client(websocket, user, token)
     hub.add(client)
     try:
-        await websocket.send_text(json.dumps({"type": "hello", "user": user}))
+        await websocket.send_text(
+            json.dumps(
+                {
+                    "type": "hello",
+                    "user": {"id": user["id"], "display_name": user["display_name"]},
+                }
+            )
+        )
         while True:
             text = await websocket.receive_text()
             now = time.monotonic()

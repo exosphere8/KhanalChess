@@ -36,8 +36,7 @@ def user_id():
     """A throwaway user. Deleting it also removes its sessions."""
     with migrate.connect() as conn:
         row = conn.execute(
-            "INSERT INTO users (display_name) VALUES ('me test') "
-            "RETURNING id"
+            "INSERT INTO users (display_name) VALUES ('me test') RETURNING id"
         ).fetchone()
     yield row[0]
     with migrate.connect() as conn:
@@ -65,4 +64,8 @@ def test_live_session_says_who_is_signed_in(user_id):
     token = sessions.create(user_id, timedelta(hours=1))
     response = client.get("/me", headers=cookie(token))
     assert response.status_code == 200
-    assert response.json() == {"id": user_id, "display_name": "me test"}
+    assert response.json() == {
+        "id": user_id,
+        "display_name": "me test",
+        "next_name_change_at": None,
+    }

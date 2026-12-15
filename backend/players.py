@@ -1,7 +1,9 @@
 """Player profiles, player search, the leaderboard and changing your name."""
 
+import datetime
 import re
 
+from backend import users
 from backend.friends import FRIEND_JOIN, FRIEND_STATUS
 from backend.games import BOT_RATINGS
 from backend.migrate import connect
@@ -98,14 +100,39 @@ def leaderboard(me: int, limit: int = 100) -> dict:
     }
 
 
+class RenameTooSoon(Exception):
+    """A name change inside the wait after the last one."""
+
+    def __init__(self, next_allowed: datetime.datetime):
+        super().__init__(next_allowed.isoformat())
+        self.next_allowed = next_allowed
+
+
 def rename(me: int, name: str) -> str:
-    """Change your shown name; returns it tidied, or raises ValueError."""
+    """Change your shown name; returns it tidied.
+
+    Raises ValueError for a name that breaks the rules, and RenameTooSoon
+    when your last change was under 90 days ago. Your first change is free,
+    and keeping the same name costs nothing.
+    """
     name = " ".join(name.split())
     # It starts and ends with a letter or digit.
     if not NAME.fullmatch(name) or not (name[0].isalnum() and name[-1].isalnum()):
         raise ValueError(name)
-    with connect() as conn:
-        conn.execute("UPDATE users SET display_name = %s WHERE id = %s", (name, me))
+    with connect() as conn, conn.transaction():
+        current, changed_at, now = conn.execute(
+            "SELECT display_name, name_changed_at, now() FROM users"
+            " WHERE id = %s FOR UPDATE",
+            (me,),
+        ).fetchone()
+        if name == current:
+            return name
+        if changed_at is not None and now < changed_at + users.NAME_CHANGE_WAIT:
+            raise RenameTooSoon(changed_at + users.NAME_CHANGE_WAIT)
+        conn.execute(
+            "UPDATE users SET display_name = %s, name_changed_at = now() WHERE id = %s",
+            (name, me),
+        )
     return name
 
 
