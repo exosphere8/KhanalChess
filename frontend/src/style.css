@@ -722,3 +722,20 @@ button.move.current { background: var(--accent); color: #06323C; }
 .fun-fact-next:hover { text-decoration: underline; }
 @keyframes fact-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .fun-fact-text { animation: none; } }
+
+/* Free and Pro: the notice on Home, the plan line and the daily limit in
+   Puzzles. */
+.plans-notice { display: grid; gap: 0.5rem; border-left: 3px solid var(--accent); }
+.plans-notice p { margin: 0; color: var(--muted); }
+.plans-notice .card-title { margin: 0; }
+.plans-kicker { color: var(--accent) !important; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.plans-list { display: grid; gap: 0.4rem; margin: 0.2rem 0; padding: 0; list-style: none; }
+.plans-list li { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.45rem 0.7rem; border-radius: 8px; background: rgb(255 255 255 / 0.05); }
+.plans-list strong { min-width: 2.6rem; color: var(--accent); font-weight: 700; }
+.plans-list span { color: var(--text); }
+.plans-notice .chip { justify-self: end; }
+.puzzle-plan { margin: 0; color: var(--muted); font-size: 0.9rem; text-align: center; }
+.plans-limit { display: grid; justify-items: center; gap: 0.75rem; max-width: 28rem; margin: 2rem auto; text-align: center; }
+.plans-limit .icon { width: 2.6rem; height: 2.6rem; color: var(--accent); }
+.plans-limit p { margin: 0; color: var(--muted); }
+.plans-limit .btn { width: 100%; }

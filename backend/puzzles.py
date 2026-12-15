@@ -7,6 +7,10 @@ the other side's best defence in between.
 
 Your first try at each puzzle moves your puzzle rating by Elo against the
 puzzle's rating. A try with a hint, and every later try, is not rated.
+
+Plans: from LIMITS_FROM, a free account may try FREE_PER_DAY new puzzles a
+day (UTC). The daily puzzle is always free, and a puzzle you have already
+tried can always be opened again. Pro has no limit.
 """
 
 import datetime
@@ -20,6 +24,20 @@ from backend.migrate import connect
 
 PUZZLES_FILE = Path(__file__).parent / "puzzles.json"
 NEAR = (150, 300, 600)  # rating windows tried in turn when choosing
+FREE_PER_DAY = 5  # new puzzles a day on the free plan
+LIMITS_FROM = datetime.date(2027, 1, 1)  # the day the free limit begins
+LIMIT_REACHED = "free_limit"
+
+
+def _today() -> datetime.date:
+    return datetime.datetime.now(datetime.UTC).date()
+
+
+def _daily_puzzle(today: datetime.date) -> dict:
+    """The same puzzle for everyone today, from the middle of the range."""
+    puzzles = all_puzzles()
+    middle = [p for p in puzzles if 1200 <= p["rating"] <= 1900] or list(puzzles)
+    return middle[(today.toordinal() * 7919) % len(middle)]
 
 
 class PuzzleError(Exception):
@@ -41,10 +59,38 @@ def _by_id() -> dict[int, dict]:
     return {p["id"]: p for p in all_puzzles()}
 
 
-def _stats(conn, me: int) -> dict:
-    rating = conn.execute(
-        "SELECT puzzle_rating FROM users WHERE id = %s", (me,)
+def _tried_today(conn, me: int, today: datetime.date) -> int:
+    """New puzzles tried today, not counting the daily puzzle."""
+    start = datetime.datetime.combine(today, datetime.time(), datetime.UTC)
+    return conn.execute(
+        "SELECT count(*) FROM puzzle_attempts WHERE user_id = %s"
+        " AND created_at >= %s AND created_at < %s AND puzzle_id <> %s",
+        (
+            me,
+            start,
+            start + datetime.timedelta(days=1),
+            _daily_puzzle(today)["id"],
+        ),
     ).fetchone()[0]
+
+
+def _limits(conn, me: int, plan: str, today: datetime.date) -> dict:
+    """Your plan, and how many free puzzles are left today (None: no limit)."""
+    left = None
+    if plan == "free" and today >= LIMITS_FROM:
+        left = max(0, FREE_PER_DAY - _tried_today(conn, me, today))
+    return {
+        "plan": plan,
+        "left_today": left,
+        "free_per_day": FREE_PER_DAY,
+        "limits_from": LIMITS_FROM.isoformat(),
+    }
+
+
+def _stats(conn, me: int, today: datetime.date | None = None) -> dict:
+    rating, plan = conn.execute(
+        "SELECT puzzle_rating, plan FROM users WHERE id = %s", (me,)
+    ).fetchone()
     solved = conn.execute(
         "SELECT count(*) FROM puzzle_attempts WHERE user_id = %s AND solved",
         (me,),
@@ -59,21 +105,40 @@ def _stats(conn, me: int) -> dict:
         if not won:
             break
         streak += 1
-    return {"rating": rating, "solved": solved, "streak": streak}
+    return {
+        "rating": rating,
+        "solved": solved,
+        "streak": streak,
+        **_limits(conn, me, plan, today or _today()),
+    }
 
 
-def _answer(conn, me: int, puzzle: dict) -> dict:
-    return {"puzzle": puzzle, **_stats(conn, me)}
+def _tried(conn, me: int, puzzle_id: int) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM puzzle_attempts WHERE user_id = %s AND puzzle_id = %s",
+            (me, puzzle_id),
+        ).fetchone()
+        is not None
+    )
 
 
-def next_for(me: int, rng: random.Random | None = None) -> dict:
+def _answer(conn, me: int, puzzle: dict, today: datetime.date | None = None) -> dict:
+    return {"puzzle": puzzle, **_stats(conn, me, today)}
+
+
+def next_for(
+    me: int, rng: random.Random | None = None, today: datetime.date | None = None
+) -> dict:
     """A puzzle you have not tried, near your puzzle rating."""
     rng = rng or random.Random()
     puzzles = all_puzzles()
     if not puzzles:
         raise PuzzleError(503, "no puzzles yet")
     with connect() as conn:
-        stats = _stats(conn, me)
+        stats = _stats(conn, me, today)
+        if stats["left_today"] == 0:
+            raise PuzzleError(402, LIMIT_REACHED)
         seen = {
             row[0]
             for row in conn.execute(
@@ -93,41 +158,55 @@ def next_for(me: int, rng: random.Random | None = None) -> dict:
         return {"puzzle": rng.choice(pool), **stats}
 
 
-def get(me: int, puzzle_id: int) -> dict:
+def get(me: int, puzzle_id: int, today: datetime.date | None = None) -> dict:
     puzzle = _by_id().get(puzzle_id)
     if puzzle is None:
         raise PuzzleError(404, "no such puzzle")
+    today = today or _today()
     with connect() as conn:
-        return _answer(conn, me, puzzle)
+        answer = _answer(conn, me, puzzle, today)
+        if (
+            answer["left_today"] == 0
+            and puzzle_id != _daily_puzzle(today)["id"]
+            and not _tried(conn, me, puzzle_id)
+        ):
+            raise PuzzleError(402, LIMIT_REACHED)
+        return answer
 
 
 def daily(me: int, today: datetime.date | None = None) -> dict:
-    """The same puzzle for everyone today, from the middle of the range."""
-    puzzles = all_puzzles()
-    if not puzzles:
+    """The same puzzle for everyone today. It never counts towards a limit."""
+    if not all_puzzles():
         raise PuzzleError(503, "no puzzles yet")
-    middle = [p for p in puzzles if 1200 <= p["rating"] <= 1900] or list(puzzles)
-    day = (today or datetime.date.today()).toordinal()
-    puzzle = middle[(day * 7919) % len(middle)]
+    today = today or _today()
     with connect() as conn:
-        return _answer(conn, me, puzzle)
+        return _answer(conn, me, _daily_puzzle(today), today)
 
 
-def record(me: int, puzzle_id: int, solved: bool, hinted: bool) -> dict:
+def record(
+    me: int,
+    puzzle_id: int,
+    solved: bool,
+    hinted: bool,
+    today: datetime.date | None = None,
+) -> dict:
     """Keep a try. Only the first try without a hint is rated."""
     puzzle = _by_id().get(puzzle_id)
     if puzzle is None:
         raise PuzzleError(404, "no such puzzle")
+    today = today or _today()
     with connect() as conn, conn.transaction():
-        rating = conn.execute(
-            "SELECT puzzle_rating FROM users WHERE id = %s FOR UPDATE", (me,)
-        ).fetchone()[0]
-        tried = conn.execute(
-            "SELECT 1 FROM puzzle_attempts WHERE user_id = %s AND puzzle_id = %s",
-            (me, puzzle_id),
+        rating, plan = conn.execute(
+            "SELECT puzzle_rating, plan FROM users WHERE id = %s FOR UPDATE", (me,)
         ).fetchone()
-        if tried:
+        if _tried(conn, me, puzzle_id):
             return {"rating": rating, "change": 0, "rated": False}
+        # A new puzzle past the free limit is not kept or rated.
+        if (
+            _limits(conn, me, plan, today)["left_today"] == 0
+            and puzzle_id != _daily_puzzle(today)["id"]
+        ):
+            raise PuzzleError(402, LIMIT_REACHED)
         change = 0
         if not hinted:
             new = max(

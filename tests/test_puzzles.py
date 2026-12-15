@@ -108,3 +108,54 @@ def test_unknown_puzzle_and_daily(make_player):
     one = puzzles.daily(me.id, datetime.date(2026, 12, 14))["puzzle"]
     two = puzzles.daily(me.id, datetime.date(2026, 12, 14))["puzzle"]
     assert one == two
+
+
+def test_no_limit_before_the_first_of_january(make_player):
+    me = make_player("Puzzle early")
+    answer = puzzles.daily(me.id, datetime.date(2026, 12, 31))
+    assert answer["plan"] == "free"
+    assert answer["left_today"] is None
+    assert answer["limits_from"] == "2027-01-01"
+    assert answer["free_per_day"] == puzzles.FREE_PER_DAY
+
+
+def test_free_plan_limit_from_the_first_of_january(make_player, monkeypatch):
+    # The limit in force today, one free puzzle a day. In SAMPLE the daily
+    # puzzle is always puzzle 2, the only one rated 1200 to 1900.
+    monkeypatch.setattr(puzzles, "LIMITS_FROM", datetime.date(2020, 1, 1))
+    monkeypatch.setattr(puzzles, "FREE_PER_DAY", 1)
+    me = make_player("Puzzle free")
+    first = client.get("/puzzles/1", headers=me.cookie).json()
+    assert first["left_today"] == 1
+    client.post("/puzzles/1/result", json={"solved": True}, headers=me.headers)
+
+    # Out of free puzzles: no new ones, by any route.
+    assert client.get("/puzzles/next", headers=me.cookie).status_code == 402
+    assert client.get("/puzzles/next", headers=me.cookie).json()["detail"] == (
+        "free_limit"
+    )
+    assert client.get("/puzzles/3", headers=me.cookie).status_code == 402
+    assert (
+        client.post(
+            "/puzzles/3/result", json={"solved": True}, headers=me.headers
+        ).status_code
+        == 402
+    )
+    # A puzzle you tried, and the daily puzzle, stay open.
+    assert client.get("/puzzles/1", headers=me.cookie).json()["left_today"] == 0
+    daily = client.get("/puzzles/daily", headers=me.cookie)
+    assert daily.status_code == 200 and daily.json()["puzzle"]["id"] == 2
+    solved = client.post("/puzzles/2/result", json={"solved": True}, headers=me.headers)
+    assert solved.json()["rated"]
+
+
+def test_pro_plan_has_no_limit(make_player, monkeypatch):
+    monkeypatch.setattr(puzzles, "LIMITS_FROM", datetime.date(2020, 1, 1))
+    monkeypatch.setattr(puzzles, "FREE_PER_DAY", 1)
+    me = make_player("Puzzle pro")
+    with puzzles.connect() as conn:
+        conn.execute("UPDATE users SET plan = 'pro' WHERE id = %s", (me.id,))
+    client.post("/puzzles/1/result", json={"solved": True}, headers=me.headers)
+    answer = client.get("/puzzles/next", headers=me.cookie)
+    assert answer.status_code == 200
+    assert (answer.json()["plan"], answer.json()["left_today"]) == ("pro", None)

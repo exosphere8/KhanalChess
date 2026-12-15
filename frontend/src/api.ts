@@ -150,7 +150,17 @@ export const deleteAccount = () =>
 // Puzzles: a position, the move that gave the chance away, then the
 // winning line. Your puzzle rating moves with each first try.
 export type Puzzle = { id: number; fen: string; moves: string[]; rating: number; themes: string[] };
-export type PuzzleNext = { puzzle: Puzzle; rating: number; solved: number; streak: number };
+export type PuzzleNext = {
+  puzzle: Puzzle;
+  rating: number;
+  solved: number;
+  streak: number;
+  // Your plan, and the free puzzles left today (null: no limit today).
+  plan: "free" | "pro";
+  left_today: number | null;
+  free_per_day: number;
+  limits_from: string;
+};
 export type PuzzleResult = { rating: number; change: number; rated: boolean };
 export const nextPuzzle = () => call<PuzzleNext>("/puzzles/next");
 export const getPuzzle = (id: number) => call<PuzzleNext>(`/puzzles/${id}`);
