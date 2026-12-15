@@ -1,7 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { followTheme } from "./settings";
 import "./style.css";
+
+// The chosen theme, before the first paint.
+followTheme();
 
 const root = document.getElementById("root");
 if (!root) {

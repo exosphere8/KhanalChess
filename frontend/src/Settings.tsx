@@ -2,10 +2,12 @@ import { useState } from "react";
 import { ApiError, deleteAccount, type User } from "./api";
 import Icon from "./icons";
 import Screen from "./Screen";
-import { setSetting, useSettings, type Settings as SettingsShape } from "./settings";
+import { setSetting, THEMES, useSettings, type Settings as SettingsShape } from "./settings";
 import { play } from "./sound";
 
-const SWITCHES: { key: keyof SettingsShape; label: string; note: string }[] = [
+type Switch = Exclude<keyof SettingsShape, "theme">;
+
+const SWITCHES: { key: Switch; label: string; note: string }[] = [
   { key: "sound", label: "Sounds", note: "Moves, captures, checks, the end of a game, and your clock running low." },
   { key: "hints", label: "Show legal moves", note: "Dots where the piece you pick up may go." },
   { key: "coordinates", label: "Board coordinates", note: "a to h and 1 to 8 along the edges." },
@@ -42,6 +44,35 @@ export default function Settings({ me, onDeleted }: { me: User; onDeleted: () =>
 
   return (
     <Screen title="Settings" back="#more">
+      <h2 className="menu-heading" id="theme-heading">Theme</h2>
+      <div className="theme-list" role="radiogroup" aria-labelledby="theme-heading">
+        {THEMES.map((theme) => (
+          <label key={theme.id} className={settings.theme === theme.id ? "theme-option chosen" : "theme-option"}>
+            <input
+              type="radio"
+              name="theme"
+              value={theme.id}
+              checked={settings.theme === theme.id}
+              onChange={() => setSetting("theme", theme.id)}
+            />
+            {/* A small sample, drawn in that theme's own colours. */}
+            <span className="theme-sample" data-theme={theme.id} aria-hidden="true">
+              <span className="sample-board">
+                <i /><i /><i /><i />
+              </span>
+              <span className="sample-pieces">
+                <i className="w" /><i className="b" />
+              </span>
+              <span className="sample-button" />
+            </span>
+            <span className="theme-text">
+              <strong>{theme.name}</strong>
+              <small>{theme.note}</small>
+            </span>
+          </label>
+        ))}
+      </div>
+
       <h2 className="menu-heading">Board and sound</h2>
       <ul className="settings-list">
         {SWITCHES.map((item) => (

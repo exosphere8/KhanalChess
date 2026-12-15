@@ -2,7 +2,20 @@ import { useSyncExternalStore } from "react";
 
 // Your settings, kept in this browser. Every screen reads them through
 // useSettings, so a change shows at once everywhere.
+// The site's colours (style.css). mc1 is the default.
+export const THEMES = [
+  { id: "mc1", name: "Midnight Croissant 1", note: "Teal and gold" },
+  { id: "mc2", name: "Midnight Croissant 2", note: "Dark, gold and cream" },
+  { id: "mc3", name: "Midnight Croissant 3", note: "Night blue, starlight and violet" },
+  { id: "mc4", name: "Midnight Croissant 4", note: "Forest green, gold and ivory" },
+  { id: "mc5", name: "Midnight Croissant 5", note: "Plum, copper and pearl" },
+  { id: "halloween", name: "Halloween", note: "Midnight purple, pumpkins and ghosts" },
+  { id: "christmas", name: "Christmas", note: "Pine green, snow and red ornaments" },
+] as const;
+export type Theme = (typeof THEMES)[number]["id"];
+
 export type Settings = {
+  theme: Theme;
   sound: boolean;
   // Dots on the squares the picked-up piece may go to.
   hints: boolean;
@@ -19,6 +32,7 @@ export type Settings = {
 };
 
 export const DEFAULTS: Settings = {
+  theme: "mc1",
   sound: true,
   hints: true,
   coordinates: true,
@@ -37,8 +51,9 @@ function read(): Settings {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings>;
     const merged = { ...DEFAULTS };
     for (const key of Object.keys(DEFAULTS) as (keyof Settings)[]) {
-      if (typeof saved[key] === "boolean") merged[key] = saved[key];
+      if (key !== "theme" && typeof saved[key] === "boolean") merged[key] = saved[key];
     }
+    if (THEMES.some((t) => t.id === saved.theme)) merged.theme = saved.theme as Theme;
     return merged;
   } catch {
     return { ...DEFAULTS };
@@ -72,4 +87,24 @@ function subscribe(listener: () => void) {
 
 export function useSettings(): Settings {
   return useSyncExternalStore(subscribe, getSettings, getSettings);
+}
+
+// Show a theme: style.css keys its colours off data-theme on <html>, and
+// the phone's address bar takes the page colour.
+export function applyTheme(theme: Theme) {
+  document.documentElement.dataset.theme = theme;
+  const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg || "#0B4F5C");
+}
+
+// Keep the page in the chosen theme, now and whenever it changes.
+export function followTheme() {
+  let shown = current.theme;
+  applyTheme(shown);
+  return subscribe(() => {
+    if (current.theme !== shown) {
+      shown = current.theme;
+      applyTheme(shown);
+    }
+  });
 }
