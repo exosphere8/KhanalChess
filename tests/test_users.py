@@ -37,7 +37,11 @@ def clean_test_users():
 
 def test_new_identity_creates_a_user():
     user_id = users.find_or_create("test", "sub-1", "ann@example.com", "Ann")
-    assert users.get(user_id) == {"id": user_id, "display_name": "Ann"}
+    assert users.get(user_id) == {
+        "id": user_id,
+        "display_name": "Ann",
+        "next_name_change_at": None,
+    }
     with migrate.connect() as conn:
         row = conn.execute(
             "SELECT email FROM identities WHERE user_id = %s", (user_id,)

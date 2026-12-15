@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getHome, getOnlineGames, getPlayer, type Home as HomeData, type OnlineGame, type PastGame, type Player, type User } from "./api";
 import Avatar from "./Avatar";
 import Icon from "./icons";
+import { PlansNotice } from "./plans";
 
 const joinedOn = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -108,6 +109,8 @@ export default function Home({ me }: { me: User }) {
       </section>
 
       <a className="btn btn-play" href="#new">Play</a>
+
+      <PlansNotice />
 
       <a className="card daily-puzzle" href="#puzzles/daily">
         <Icon name="puzzle" />

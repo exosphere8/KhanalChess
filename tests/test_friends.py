@@ -216,8 +216,43 @@ def test_rename(make_player):
     response = client.patch(
         "/me", json={"display_name": "  Night   Pool "}, headers=cookie
     )
-    assert response.json() == {"id": ann, "display_name": "Night Pool"}
+    assert response.json()["display_name"] == "Night Pool"
+    assert response.json()["id"] == ann
     assert client.get("/me", headers=cookie).json()["display_name"] == "Night Pool"
     for bad in ["ab", "x" * 25, "<script>", "-dash", "emoji 🙂"]:
         response = client.patch("/me", json={"display_name": bad}, headers=cookie)
         assert response.status_code == 400, bad
+
+
+def test_first_name_change_is_free_then_wait_90_days(make_player):
+    ann, cookie = make_player("Ann waittest")
+    # A new player may change their name straight away.
+    assert client.get("/me", headers=cookie).json()["next_name_change_at"] is None
+    first = client.patch("/me", json={"display_name": "Ann First"}, headers=cookie)
+    assert first.status_code == 200
+    wait_until = first.json()["next_name_change_at"]
+    assert wait_until is not None
+
+    # A second change inside 90 days is refused, with the date it opens.
+    again = client.patch("/me", json={"display_name": "Ann Second"}, headers=cookie)
+    assert again.status_code == 403
+    assert again.json()["detail"]["next_name_change_at"] == wait_until
+    assert client.get("/me", headers=cookie).json()["display_name"] == "Ann First"
+    # Keeping the same name, and a broken name, are not counted as changes.
+    same = client.patch("/me", json={"display_name": "Ann First"}, headers=cookie)
+    assert same.status_code == 200
+    assert (
+        client.patch("/me", json={"display_name": "x"}, headers=cookie).status_code
+        == 400
+    )
+
+    # 90 days later it is allowed again.
+    with migrate.connect() as conn:
+        conn.execute(
+            "UPDATE users SET name_changed_at = now() - interval '91 days'"
+            " WHERE id = %s",
+            (ann,),
+        )
+    assert client.get("/me", headers=cookie).json()["next_name_change_at"] is None
+    later = client.patch("/me", json={"display_name": "Ann Second"}, headers=cookie)
+    assert later.status_code == 200

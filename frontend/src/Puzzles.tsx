@@ -14,6 +14,7 @@ import { colorOf, parseFen, squareIndex, squareName, type Color } from "./fen";
 import Icon from "./icons";
 import MoveNav from "./MoveNav";
 import { playOn, type Position } from "./positions";
+import { FREE_PER_DAY, PLANS_START } from "./plans";
 import PromotionPicker from "./PromotionPicker";
 import { useSettings } from "./settings";
 import { play as playSound } from "./sound";
@@ -30,6 +31,8 @@ const OTHER_SIDE_DELAY = 450; // ms before the other side answers
 export default function Puzzles({ which }: { which: Which }) {
   const [data, setData] = useState<PuzzleNext | null>(null);
   const [error, setError] = useState("");
+  // On the free plan, out of new puzzles for today.
+  const [limited, setLimited] = useState(false);
   const [history, setHistory] = useState<Position[]>([]);
   const [step, setStep] = useState(0); // the index in moves of the next move
   const [phase, setPhase] = useState<Phase>("loading");
@@ -76,8 +79,13 @@ export default function Puzzles({ which }: { which: Which }) {
   const load = useCallback(
     (what: Which) => {
       setPhase("loading");
+      setLimited(false);
       const ask = what === "next" ? nextPuzzle() : what === "daily" ? dailyPuzzle() : getPuzzle(what);
       ask.then(begin, (err) => {
+        if (err instanceof ApiError && err.status === 402) {
+          setLimited(true);
+          return;
+        }
         setError(
           err instanceof ApiError && err.status === 404
             ? "There is no such puzzle."
@@ -105,6 +113,19 @@ export default function Puzzles({ which }: { which: Which }) {
     return new Set(chess.moves({ square: squareName(selected) as never, verbose: true }).map((m) => squareIndex(m.to)));
   }, [chess, selected]);
 
+  if (limited) {
+    return (
+      <main className="screen">
+        <section className="card plans-limit" aria-labelledby="limit-title">
+          <Icon name="puzzle" />
+          <h1 id="limit-title" className="card-title">That's your {FREE_PER_DAY} free puzzles for today</h1>
+          <p>New puzzles come back tomorrow. Today's puzzle is always free, and Pro has no limit.</p>
+          <a className="btn btn-play" href="#puzzles/daily">Today's puzzle</a>
+          <a className="btn" href="#">Back home</a>
+        </section>
+      </main>
+    );
+  }
   if (error) {
     return (
       <main className="screen">
@@ -324,6 +345,17 @@ export default function Puzzles({ which }: { which: Which }) {
           </button>
         </nav>
         {hinted && !done && <p className="puzzle-meta">The gold square shows the piece to move. A hint makes this puzzle unrated.</p>}
+        {data.plan === "pro" ? (
+          <p className="puzzle-plan">Pro: unlimited puzzles.</p>
+        ) : data.left_today !== null ? (
+          <p className="puzzle-plan">
+            Free plan: {data.left_today} of {data.free_per_day} new puzzles left today. Today's puzzle is always free.
+          </p>
+        ) : (
+          <p className="puzzle-plan">
+            From {PLANS_START}: Free has {FREE_PER_DAY} puzzles a day plus the daily puzzle. Pro has unlimited puzzles.
+          </p>
+        )}
         <section className="panel">
           <h2 className="panel-title">How puzzles work</h2>
           <p className="panel-empty">

@@ -46,6 +46,10 @@ function usePlayer(id: number) {
 
 // Your own page: name, rating, record, and a QR code that opens your page
 // on a friend's phone.
+// "15 March 2027".
+const longDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
 export function Profile({ me, onRenamed }: { me: User; onRenamed: (user: User) => void }) {
   const [player, setPlayer] = usePlayer(me.id);
   const [editing, setEditing] = useState(false);
@@ -53,6 +57,9 @@ export function Profile({ me, onRenamed }: { me: User; onRenamed: (user: User) =
   const [error, setError] = useState("");
   const [shared, setShared] = useState("");
   const link = playerLink(me.id);
+
+  const waitUntil = me.next_name_change_at ? new Date(me.next_name_change_at) : null;
+  const canRename = waitUntil === null || waitUntil.getTime() <= Date.now();
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -63,10 +70,16 @@ export function Profile({ me, onRenamed }: { me: User; onRenamed: (user: User) =
       setPlayer((current) => (current && current !== "missing" ? { ...current, display_name: user.display_name } : current));
       setEditing(false);
     } catch (failure) {
+      const next =
+        failure instanceof ApiError && failure.status === 403
+          ? (failure.detail as { next_name_change_at?: string } | null)?.next_name_change_at
+          : undefined;
       setError(
         failure instanceof ApiError && failure.status === 400
           ? "Use 3 to 24 letters, digits, spaces, dots, dashes or underscores."
-          : "Could not save your name. Try again.",
+          : next
+            ? `You changed your name recently. You can change it again on ${longDate(next)}.`
+            : "Could not save your name. Try again.",
       );
     }
   }
@@ -100,6 +113,7 @@ export function Profile({ me, onRenamed }: { me: User; onRenamed: (user: User) =
               autoComplete="nickname"
               onChange={(event) => setName(event.target.value)}
             />
+            <p className="rename-note">Choose carefully: after this change, your next one is 90 days away.</p>
             <div className="rename-actions">
               <button type="button" className="btn" onClick={() => setEditing(false)}>Cancel</button>
               <button type="submit" className="btn btn-gold">Save</button>
@@ -109,9 +123,19 @@ export function Profile({ me, onRenamed }: { me: User; onRenamed: (user: User) =
         ) : (
           <>
             <h2 className="profile-name">{me.display_name}</h2>
-            <button type="button" className="chip" onClick={() => { setName(me.display_name); setEditing(true); }}>
+            <button
+              type="button"
+              className="chip"
+              disabled={!canRename}
+              onClick={() => { setName(me.display_name); setEditing(true); }}
+            >
               Change name
             </button>
+            <p className="rename-note">
+              {canRename
+                ? "You can change your name now. After a change, the next one is 90 days later."
+                : `You can change your name again on ${longDate(me.next_name_change_at!)}.`}
+            </p>
           </>
         )}
         {player && player !== "missing" && <Stats player={player} />}

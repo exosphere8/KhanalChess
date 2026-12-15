@@ -8,7 +8,9 @@ export type MoveResult =
   | { valid: true; san: string; fen: string; game_over: boolean; result: Result | null }
   | { valid: false; error: string };
 
-export type User = { id: number; display_name: string };
+// next_name_change_at: when you may change your name again; null (or
+// missing) when you may change it now.
+export type User = { id: number; display_name: string; next_name_change_at?: string | null };
 
 // A rated game against KhanalBot, as the server keeps it. moves are UCI
 // (e2e4); status is from the player's side.
@@ -104,7 +106,11 @@ export type FriendLists = { friends: Friend[]; incoming: Friend[]; outgoing: Fri
 
 // A failed request, with the HTTP status (0 when the server was unreachable).
 export class ApiError extends Error {
-  constructor(public status: number) {
+  constructor(
+    public status: number,
+    // The server's explanation, when it sent one.
+    public detail: unknown = null,
+  ) {
     super(`API answered ${status}`);
   }
 }
@@ -115,7 +121,15 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) {
+    let detail: unknown = null;
+    try {
+      detail = ((await response.json()) as { detail?: unknown }).detail ?? null;
+    } catch {
+      // No JSON body: the status says enough.
+    }
+    throw new ApiError(response.status, detail);
+  }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
@@ -150,7 +164,17 @@ export const deleteAccount = () =>
 // Puzzles: a position, the move that gave the chance away, then the
 // winning line. Your puzzle rating moves with each first try.
 export type Puzzle = { id: number; fen: string; moves: string[]; rating: number; themes: string[] };
-export type PuzzleNext = { puzzle: Puzzle; rating: number; solved: number; streak: number };
+export type PuzzleNext = {
+  puzzle: Puzzle;
+  rating: number;
+  solved: number;
+  streak: number;
+  // Your plan, and the free puzzles left today (null: no limit today).
+  plan: "free" | "pro";
+  left_today: number | null;
+  free_per_day: number;
+  limits_from: string;
+};
 export type PuzzleResult = { rating: number; change: number; rated: boolean };
 export const nextPuzzle = () => call<PuzzleNext>("/puzzles/next");
 export const getPuzzle = (id: number) => call<PuzzleNext>(`/puzzles/${id}`);

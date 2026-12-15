@@ -42,6 +42,14 @@ on AWS in Sydney.
   (scripts/make_puzzles.py), a puzzle rating of their own, hints, the
   solution move by move, a streak and a daily puzzle (GET /puzzles/next,
   /puzzles/daily, /puzzles/{id}, POST /puzzles/{id}/result).
+- Free and Pro plans, from 1 January 2027: Free has 5 new puzzles a day
+  plus the daily puzzle; Pro has unlimited puzzles. The limit switches on
+  by itself that day (backend/puzzles.py); until then a notice on Home and
+  a line in Puzzles say what is coming. Pro is set by hand for now (the
+  users.plan column), as there are no payments yet.
+- Name changes: your first change is free, any time after you sign in;
+  after a change the next one waits 90 days. The server checks it (PATCH
+  /me answers 403 with the date it opens), and Profile shows that date.
 - Review and analysis: step through any finished game from your history
   with the arrow keys, try your own lines, ask KhanalBot for a move with an
   evaluation bar (POST /analyse), copy or download the PGN, or set up a
