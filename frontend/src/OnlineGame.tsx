@@ -26,7 +26,9 @@ import { useEndSound, useMoveSounds } from "./useGameSounds";
 import { timeLeft } from "./clock";
 import { live, useLive, useLiveStatus, type LiveMessage } from "./live";
 import MoveList from "./MoveList";
+import FunFacts from "./FunFacts";
 import PlayerBar from "./PlayerBar";
+import RatingStakes from "./RatingStakes";
 import { after, material, playOn, REASONS, replay, type Position } from "./positions";
 import PromotionPicker from "./PromotionPicker";
 
@@ -470,6 +472,7 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
   const bar = (color: "white" | "black") => (
     <PlayerBar
       name={names[color]}
+      rating={game[color].rating}
       active={!over && turn === side(color)}
       online={opponentGone && color === theirColor ? undefined : presence[color]}
       taken={takenBy(color)}
@@ -553,6 +556,9 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
           <p className="rating-note">
             Rating {game[myColor].rating} ({myChange >= 0 ? "+" : ""}{myChange})
           </p>
+        )}
+        {!over && game[myColor].rating !== null && game[theirColor].rating !== null && (
+          <RatingStakes rating={game[myColor].rating!} opponent={game[theirColor].rating!} />
         )}
         <p className="message" aria-live="polite">{message}</p>
         {theyOffered && !over && (
@@ -664,6 +670,7 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
             ]}
           />
         )}
+        {!over && settings.funFacts && <FunFacts />}
         <Chat
           messages={lines}
           playerName={me.display_name}

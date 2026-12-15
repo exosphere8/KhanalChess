@@ -11,6 +11,7 @@ const SWITCHES: { key: keyof SettingsShape; label: string; note: string }[] = [
   { key: "coordinates", label: "Board coordinates", note: "a to h and 1 to 8 along the edges." },
   { key: "animation", label: "Piece animation", note: "Pieces slide into place." },
   { key: "premoves", label: "Premoves", note: "In online games, plan your next move while the other player thinks." },
+  { key: "funFacts", label: "Fun facts while playing", note: "A \"Did you know?\" card about chess records, champions and big numbers." },
   { key: "autoQueen", label: "Always promote to a queen", note: "No question when a pawn reaches the end." },
 ];
 

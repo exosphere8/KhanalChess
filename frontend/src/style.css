@@ -671,3 +671,47 @@ button.move.current { background: var(--accent); color: #06323C; }
 .daily-puzzle > span { display: flex; flex: 1; flex-direction: column; }
 .daily-puzzle strong { font-size: 1.1rem; font-weight: 600; }
 .daily-puzzle small { color: var(--muted); font-size: 0.9rem; }
+
+/* Ratings beside the names, and what a rated game is worth. */
+.player-rating { flex: none; color: var(--muted); font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Keep the bar on one line: a long name ends in "…" instead of wrapping. */
+.player-dot, .player-turn, .player .presence { flex: none; white-space: nowrap; }
+.player-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* On a phone the gold dot and the running clock already show whose move
+   it is, so the words "to move" make room for the rating. */
+@media (max-width: 480px) {
+  .player-turn { display: none; }
+  .player-turn + .player-clock, .player-clock { margin-left: auto; }
+  /* "online" becomes just its green dot; the words stay for screen readers. */
+  .player .presence { gap: 0; font-size: 0; }
+  .player .chip { flex: none; padding: 0.2rem 0.6rem; font-size: 0.8rem; }
+  .player-clock { min-width: 3.9rem; padding: 0.2rem 0.45rem; }
+}
+.stakes {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem 0.6rem;
+  padding: 0.45rem 0.7rem; border: 1px solid rgb(244 176 62 / 0.35); border-radius: 10px;
+  background: rgb(6 50 60 / 0.6); font-size: 0.9rem;
+}
+.stakes-title { width: 100%; color: var(--muted); text-align: center; }
+.stakes-item { padding: 0.1rem 0.55rem; border-radius: 999px; background: rgb(255 255 255 / 0.06); color: var(--text); }
+.stakes-item b { font-variant-numeric: tabular-nums; }
+.stakes-item.win b { color: #7FD99B; }
+.stakes-item.draw b { color: var(--muted); }
+.stakes-item.loss b { color: #F28B82; }
+
+/* "Did you know?": a calm card of chess facts while you play. */
+.fun-fact {
+  display: grid; gap: 0.4rem; padding: 0.75rem 0.9rem; border-left: 3px solid var(--accent); border-radius: 10px;
+  background: var(--panel);
+}
+.fun-fact-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin: 0; }
+.fun-fact-head span:first-child { color: var(--accent); font-family: "Dancing Script", Georgia, cursive; font-size: 1.25rem; font-weight: 700; }
+.fun-fact-tag { color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.fun-fact-text { margin: 0; color: var(--text); font-family: "Lora", serif; font-style: italic; line-height: 1.45; animation: fact-in 0.4s ease-out; }
+.fun-fact-next {
+  justify-self: end; padding: 0.15rem 0; border: 0; background: none; color: var(--accent);
+  font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+}
+.fun-fact-next:hover { text-decoration: underline; }
+@keyframes fact-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .fun-fact-text { animation: none; } }
