@@ -67,11 +67,12 @@ const SHAPES: Record<PieceType, (detail: string) => ReactNode> = {
   ),
 };
 
-// White is gold and black is diamond silver, from the gold bike and the
-// diamond unicorn on exosphere8.github.io/nischalkh-site.
+// In Teal & Gold, white is gold and black is diamond silver, from the gold
+// bike and the diamond unicorn on exosphere8.github.io/nischalkh-site. Each
+// theme sets its own piece colours (style.css).
 const COLORS: Record<Color, { fill: string; stroke: string; detail: string }> = {
-  w: { fill: "url(#kc-gold)", stroke: "#5E3D10", detail: "#5E3D10" },
-  b: { fill: "url(#kc-diamond)", stroke: "#06323C", detail: "#0E5C6A" },
+  w: { fill: "url(#kc-gold)", stroke: "var(--piece-w-line)", detail: "var(--piece-w-detail)" },
+  b: { fill: "url(#kc-diamond)", stroke: "var(--piece-b-line)", detail: "var(--piece-b-detail)" },
 };
 
 // The two gradients, drawn once per board and shared by every piece.
@@ -80,14 +81,14 @@ export function PieceDefs() {
     <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="kc-gold" x1="0" y1="0" x2="0.6" y2="1">
-          <stop offset="0" stopColor="#FFE7B0" />
-          <stop offset="0.45" stopColor="#F4B03E" />
-          <stop offset="1" stopColor="#A8701C" />
+          <stop offset="0" style={{ stopColor: "var(--piece-w-hi)" }} />
+          <stop offset="0.45" style={{ stopColor: "var(--piece-w-mid)" }} />
+          <stop offset="1" style={{ stopColor: "var(--piece-w-lo)" }} />
         </linearGradient>
         <linearGradient id="kc-diamond" x1="0" y1="0" x2="0.6" y2="1">
-          <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="0.45" stopColor="#CFEFFF" />
-          <stop offset="1" stopColor="#8BA9B5" />
+          <stop offset="0" style={{ stopColor: "var(--piece-b-hi)" }} />
+          <stop offset="0.45" style={{ stopColor: "var(--piece-b-mid)" }} />
+          <stop offset="1" style={{ stopColor: "var(--piece-b-lo)" }} />
         </linearGradient>
       </defs>
     </svg>
