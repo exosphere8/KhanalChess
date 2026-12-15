@@ -586,6 +586,38 @@ button.move.current { background: var(--accent); color: var(--deep); }
   .chat-feed { max-height: none; }
 }
 
+/* The chat's title bar has window buttons, like a computer's. */
+.chat-bar { display: flex; align-items: center; gap: 0.5rem; }
+.chat-unread { padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--accent); color: var(--deep); font-size: 0.8rem; font-weight: 700; }
+.window-buttons { display: flex; gap: 0.15rem; margin-left: auto; }
+.window-buttons button { display: grid; place-items: center; width: 1.9rem; height: 1.6rem; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.window-buttons button:hover, .window-buttons button:focus-visible { background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--text); }
+.window-buttons svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Minimised: only the title bar, and on wide screens the moves take the room. */
+.chat.chat-min { flex: 0 0 auto; }
+.chat-min .panel-title { margin-bottom: 0; }
+@media (min-width: 900px) {
+  .side:has(.chat-min) .moves-panel { flex: 1 1 0; max-height: none; }
+}
+
+/* Maximised: a large window over the page; drag its corner to resize it. */
+.chat.chat-max {
+  position: fixed; z-index: 30;
+  top: max(1rem, calc(50dvh - 22rem));
+  left: max(0.5rem, calc(100vw - 34rem));
+  width: min(32rem, calc(100vw - 1rem));
+  height: min(44rem, calc(100dvh - 2rem));
+  min-width: 16rem; min-height: 14rem;
+  max-width: calc(100vw - 1rem); max-height: calc(100dvh - 2rem);
+  margin: 0; padding: 0.6rem 0.9rem 0.9rem;
+  border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.45);
+  resize: both; overflow: hidden;
+  animation: pop 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.chat-max .chat-feed { flex: 1 1 0; max-height: none; font-size: 1.05rem; }
+
 /* The New game panel, over a dimmed screen. */
 .dialog-backdrop { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 1rem; background: color-mix(in srgb, var(--shade) 70%, transparent); animation: fade 150ms ease-out; }
 .dialog { width: min(100%, 24rem); padding: 1.25rem 1.25rem 1.5rem; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.45); animation: pop 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
