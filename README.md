@@ -47,8 +47,15 @@ on AWS in Sydney.
   evaluation bar (POST /analyse), copy or download the PGN, or set up a
   position from a FEN on the free analysis board. The opening's name
   shows as you play, from the public-domain lichess opening list.
+- Ratings while you play: both players' ratings beside their names, and
+  what a win, a draw or a loss would do to yours, worked out in the
+  browser with the same Elo maths as the server (frontend/src/elo.ts).
+- Fun facts: a "Did you know?" card during online and KhanalBot games,
+  with dated facts about Magnus Carlsen, Hikaru Nakamura and other
+  champions, and chess's big numbers (frontend/src/funFacts.ts). They
+  are fixed facts, not live news, so nothing goes out of date.
 - Settings and your account: sounds, legal move dots, coordinates,
-  animation, premoves and auto-queen; and Delete account (DELETE /me),
+  animation, premoves, auto-queen and fun facts; and Delete account (DELETE /me),
   which resigns games in progress and removes everything kept about you.
 - Online play: challenge a friend or send a link (with a QR code), then
   play live over a WebSocket: moves, chat, draw offers, resign, chess

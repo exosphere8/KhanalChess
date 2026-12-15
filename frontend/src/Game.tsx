@@ -20,7 +20,9 @@ import { useOpening } from "./opening";
 import { useSettings } from "./settings";
 import { useEndSound, useMoveSounds } from "./useGameSounds";
 import NewGame, { type SideChoice } from "./NewGame";
+import FunFacts from "./FunFacts";
 import PlayerBar from "./PlayerBar";
+import RatingStakes from "./RatingStakes";
 import { after, material, outcomeOf, playOn, REASONS, replay, START, type Outcome, type Position } from "./positions";
 import PromotionPicker from "./PromotionPicker";
 import { botLine, botReply, eventFor, type BotEvent } from "./quips";
@@ -28,6 +30,8 @@ import { botLine, botReply, eventFor, type BotEvent } from "./quips";
 export type Mode = "bot" | "friend";
 
 const LEVELS = ["Easy", "Medium", "Hard"];
+// KhanalBot's rating at each level, as the server rates it (backend/games.py).
+export const BOT_RATINGS = [800, 1200, 1600];
 
 // How a rated game ended, as the server decided it.
 function serverOutcome(game: ServerGame): Outcome | null {
@@ -62,6 +66,8 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
   const [gameId, setGameId] = useState<number | null>(null);
   const [ended, setEnded] = useState<Outcome | null>(null);
   const [rating, setRating] = useState("");
+  // Your rating in bot games, as the server last gave it.
+  const [myRating, setMyRating] = useState<number | null>(null);
   const [loading, setLoading] = useState(mode === "bot");
   const [confirmResign, setConfirmResign] = useState(false);
   const [promotion, setPromotion] = useState<{ from: number; to: number; slide: boolean } | null>(null);
@@ -158,6 +164,7 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
     setHistory(replay(game.moves));
     setEnded(serverOutcome(game));
     setRating(game.status === "playing" ? "" : ratingNote(game));
+    setMyRating(game.rating);
     setSelected(null);
     setPromotion(null);
     setConfirmResign(false);
@@ -239,6 +246,7 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
       if (result) {
         setEnded(result);
         setRating(ratingNote(saved));
+        setMyRating(saved.rating);
       }
     } catch (error) {
       setHistory(before);
@@ -351,6 +359,13 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
         ? { w: playerName, b: bot }
         : { w: bot, b: playerName }
       : { w: "White", b: "Black" };
+  const botRating = BOT_RATINGS[level - 1];
+  const ratings: Record<Color, number | null> =
+    mode === "bot" && myRating !== null
+      ? side === "w"
+        ? { w: myRating, b: botRating }
+        : { w: botRating, b: myRating }
+      : { w: null, b: null };
   const winnerName = (winner: Color) =>
     mode === "bot" ? (winner === side ? "you win" : "KhanalBot wins") : `${winner === "w" ? "White" : "Black"} wins`;
   const status = outcome
@@ -402,7 +417,7 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
       </header>
 
       <section className="board-col">
-        <PlayerBar name={names[top]} active={!gameOver && turn === top} taken={taken(top)} />
+        <PlayerBar name={names[top]} rating={ratings[top]} active={!gameOver && turn === top} taken={taken(top)} />
         <div className="board-wrap">
           <Board
             squares={squares}
@@ -434,7 +449,7 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
             />
           )}
         </div>
-        <PlayerBar name={names[bottom]} active={!gameOver && turn === bottom} taken={taken(bottom)} />
+        <PlayerBar name={names[bottom]} rating={ratings[bottom]} active={!gameOver && turn === bottom} taken={taken(bottom)} />
         <MoveNav index={shownIndex} last={history.length - 1} onGo={goTo} />
       </section>
 
@@ -455,6 +470,9 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
           </p>
         )}
         {rating && <p className="rating-note">{rating}</p>}
+        {mode === "bot" && !gameOver && !loading && gameId !== null && myRating !== null && (
+          <RatingStakes rating={myRating} opponent={botRating} />
+        )}
         <p className="message" aria-live="polite">{message}</p>
         <nav className="actions" aria-label="Game actions">
           <button
@@ -502,6 +520,7 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
           </button>
         )}
         <MoveList moves={history.slice(1).map((p) => p.san ?? "")} current={shownIndex - 1} onPick={(i) => goTo(i + 1)} />
+        {mode === "bot" && !gameOver && !loading && settings.funFacts && <FunFacts />}
         {mode === "bot" && <Chat messages={chat} playerName={playerName} onSend={sendChat} />}
       </section>
 

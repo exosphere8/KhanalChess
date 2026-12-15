@@ -14,6 +14,8 @@ export type Settings = {
   autoQueen: boolean;
   // Online: plan your next move while the other player thinks.
   premoves: boolean;
+  // A "Did you know?" card with chess facts while you play.
+  funFacts: boolean;
 };
 
 export const DEFAULTS: Settings = {
@@ -23,6 +25,7 @@ export const DEFAULTS: Settings = {
   animation: true,
   autoQueen: false,
   premoves: true,
+  funFacts: true,
 };
 
 const KEY = "kc-settings";
