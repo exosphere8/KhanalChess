@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import Analysis from "./Analysis";
+import Analysis, { PLAY_MS } from "./Analysis";
 import { callsTo, fakeServer } from "./fakeServer";
 import Puzzles from "./Puzzles";
 import Settings from "./Settings";
@@ -88,28 +88,74 @@ describe("Settings", () => {
 });
 
 describe("Review", () => {
-  it("steps through a past game and lets you try your own moves", async () => {
-    fakeServer({
-      "GET /games/4": {
-        body: {
-          id: 4, level: 3, color: "white", moves: ["f2f3", "e7e5", "g2g4", "d8h4"], status: "lost",
-          reason: "checkmate", rating_change: -9, fen: "", rating: 1191, played_at: "2026-12-14T10:00:00Z",
-        },
-      },
-    });
+  const GAME = {
+    id: 4, level: 3, color: "white", moves: ["f2f3", "e7e5", "g2g4", "d8h4"], status: "lost",
+    reason: "checkmate", rating_change: -9, fen: "", rating: 1191, played_at: "2026-12-14T10:00:00Z",
+  };
+
+  it("steps through a past game with the pieces fixed where they were played", async () => {
+    fakeServer({ "GET /games/4": { body: GAME } });
     render(<Analysis source={{ kind: "bot", id: 4 }} me={ME} />);
     expect(await screen.findByText("Checkmate: KhanalBot won")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Game review" })).toBeTruthy();
     expect(square("d8").getAttribute("aria-label")).toBe("d8, black queen");
     fireEvent.keyDown(document.body, { key: "End" });
     await waitFor(() => expect(square("h4").getAttribute("aria-label")).toBe("h4, black queen"));
     fireEvent.click(screen.getByRole("button", { name: "2. g4" }));
     expect(square("h4").getAttribute("aria-label")).toBe("h4");
-    // Your own move instead of Qh4#.
+    // The pieces cannot be moved: a review shows the game as it was played.
     click("b8");
     click("c6");
-    expect(screen.getByText(/Your own line from move 2/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Back to the game" }));
-    expect(screen.queryByText(/Your own line/)).toBeNull();
-    expect(screen.getByRole("button", { name: "2... Qh4#" })).toBeTruthy();
+    expect(square("b8").getAttribute("aria-label")).toBe("b8, black knight");
+    expect(square("c6").getAttribute("aria-label")).toBe("c6");
+    expect(screen.queryByRole("button", { name: "Suggest a move" })).toBeNull();
+    // Your own moves go on the analysis board, from the position shown.
+    const tryLink = screen.getByRole("link", { name: "Try your own moves from here" });
+    expect(tryLink.getAttribute("href")).toBe("#analysis/f2f3.e7e5.g2g4");
+  });
+
+  it("plays the moves one by one, and pauses", async () => {
+    fakeServer({ "GET /games/4": { body: GAME } });
+    render(<Analysis source={{ kind: "bot", id: 4 }} me={ME} />);
+    expect(await screen.findByText("Checkmate: KhanalBot won")).toBeTruthy();
+    vi.useFakeTimers();
+    // One move at a time, letting the screen catch up after each.
+    const wait = (moves: number) => {
+      for (let i = 0; i < moves; i++) act(() => vi.advanceTimersByTime(PLAY_MS));
+    };
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Play the moves" }));
+      expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
+      wait(1);
+      expect(square("f3").getAttribute("aria-label")).toBe("f3, white pawn");
+      // The space bar pauses; the board stays where it is.
+      fireEvent.keyDown(document.body, { key: " " });
+      wait(3);
+      expect(square("e5").getAttribute("aria-label")).toBe("e5");
+      // Play again runs to the end and stops there.
+      fireEvent.click(screen.getByRole("button", { name: "Play the moves" }));
+      wait(3);
+      expect(square("h4").getAttribute("aria-label")).toBe("h4, black queen");
+      expect(screen.getByRole("button", { name: "Play from the start" })).toBeTruthy();
+      // Picking a move by hand stops the playback.
+      fireEvent.click(screen.getByRole("button", { name: "Play from the start" }));
+      expect(square("f3").getAttribute("aria-label")).toBe("f3");
+      fireEvent.click(screen.getByRole("button", { name: "2. g4" }));
+      expect(screen.getByRole("button", { name: "Play the moves" })).toBeTruthy();
+      wait(3);
+      expect(square("h4").getAttribute("aria-label")).toBe("h4");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the free analysis board movable", () => {
+    render(<Analysis source={{ kind: "free", moves: [] }} me={ME} />);
+    expect(screen.getByRole("heading", { name: "Analysis" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Play the moves" })).toBeNull();
+    click("e2");
+    click("e4");
+    expect(square("e4").getAttribute("aria-label")).toBe("e4, white pawn");
+    expect(screen.getByRole("button", { name: "Suggest a move" })).toBeTruthy();
   });
 });

@@ -64,11 +64,21 @@ seconds per game and would slow every live game on the box.
    - Accuracy per move is 103.1668 * exp(-0.04354 * loss) - 2.1669, and
      a player's accuracy is the mean of a weighted mean (weighted by how
      sharp the position was) and a harmonic mean, as lichess does.
-7. The report sits on the review screen: accuracy for both players, the
-   graph (click to jump to a move), a comment on the current move ("g4
-   is a blunder. Best was e4."), the best move as an arrow, a badge on
-   the board and beside every move in the list, and a count of each
+7. The report sits on the review screen: a comment on the current move
+   ("g4 is a blunder. Best was e4.") at the top, so it shows under the
+   board on a phone, accuracy for both players, the graph (click to jump
+   to a move), the key moments (brilliant and great moves, misses,
+   mistakes and blunders) to jump to, the best move as an arrow, a badge
+   on the board and beside every move in the list, and a count of each
    grade.
+8. A review shows the game as it was played: the pieces cannot be moved
+   there. Play (or the space bar) shows the moves one a second, and any
+   move picked by hand stops it. Trying other moves belongs on the
+   analysis board: Try your own moves from here opens it at the position
+   shown. Review game at the end of a game opens the review with the
+   report already running (#review/bot/4/report); a review opened from
+   the history waits for a click, so looking back at old games does not
+   use up the day's reports.
 
 ## Consequences
 

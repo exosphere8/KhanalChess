@@ -16,6 +16,8 @@ import { useSettings } from "./settings";
 import { useMoveSounds } from "./useGameSounds";
 
 const LEVELS = ["Easy", "Medium", "Hard"];
+// How long each move stays on the board while a review plays by itself.
+export const PLAY_MS = 1000;
 
 export type Source =
   | { kind: "free"; moves: string[] }
@@ -56,11 +58,13 @@ function freeGame(moves: string[]): Loaded {
   return { moves, white: "White", black: "Black", result: "*", summary: "", orientation: "w" };
 }
 
-// The analysis board: a past game to step through, or a free board. You
-// may try other moves anywhere; Back to the game returns to what was
-// played. KhanalBot suggests a move on request, and the game copies out
-// as PGN for any chess program.
-export default function Analysis({ source, me }: { source: Source; me: User }) {
+// Two screens in one. A game review: a finished game to step through or
+// play back, with the pieces fixed as they were played and Stockfish's
+// report beside it. The analysis board: a free board where you move the
+// pieces yourself and KhanalBot suggests a move on request. Both copy the
+// game out as PGN for any chess program. autoStart runs the report as
+// soon as the review opens, as it does from the end of a game.
+export default function Analysis({ source, me, autoStart = false }: { source: Source; me: User; autoStart?: boolean }) {
   const [loaded, setLoaded] = useState<Loaded | null>(source.kind === "free" ? freeGame(source.moves) : null);
   const [startFen, setStartFen] = useState(START_FEN);
   const [line, setLine] = useState<string[]>(source.kind === "free" ? source.moves : []);
@@ -73,7 +77,9 @@ export default function Analysis({ source, me }: { source: Source; me: User }) {
   const [suggestion, setSuggestion] = useState<(Suggestion & { fen: string }) | null>(null);
   const [asking, setAsking] = useState(false);
   const [fenInput, setFenInput] = useState("");
+  const [playing, setPlaying] = useState(false);
   const settings = useSettings();
+  const review = source.kind !== "free";
 
   // Load the game to review.
   const kind = source.kind;
@@ -137,62 +143,72 @@ export default function Analysis({ source, me }: { source: Source; me: User }) {
   const shown = positions[Math.min(index, positions.length - 1)];
   const chess = useMemo(() => new Chess(shown.fen), [shown.fen]);
   const { squares, turn } = parseFen(shown.fen);
-  const mainline = useMemo(() => loaded?.moves ?? [], [loaded]);
-  // Where your own moves leave the game, if they do.
-  let branch = -1;
-  for (let i = 0; i < line.length; i++) {
-    if (line[i] !== mainline[i]) {
-      branch = i;
-      break;
-    }
-  }
-  if (branch === -1 && line.length < mainline.length && source.kind !== "free") branch = line.length;
-  const exploring = source.kind !== "free" && branch !== -1;
 
   // The game report, for a finished game: Stockfish's grade for each move.
+  // In a review the line on the board is always the game as played.
   const finished = loaded !== null && loaded.result !== "*";
-  const mainPositions = useMemo(() => replay(mainline), [mainline]);
-  const mainFens = useMemo(() => mainPositions.map((p) => p.fen), [mainPositions]);
-  const report = useGameReport(source.kind !== "free" && finished ? source : null, mainFens);
+  const fensOfLine = useMemo(() => positions.map((p) => p.fen), [positions]);
+  const report = useGameReport(review && finished ? source : null, review ? fensOfLine : [], autoStart);
   const names = useOpeningNames();
-  const views = report.data?.positions ?? null;
+  const views = review ? (report.data?.positions ?? null) : null;
   const graded = useMemo(
-    () => (views ? gradeMoves(mainFens, mainline, views, (fen) => (names ? isBook(names, fen) : false)) : null),
-    [views, mainFens, mainline, names],
+    () => (views ? gradeMoves(fensOfLine, line, views, (fen) => (names ? isBook(names, fen) : false)) : null),
+    [views, fensOfLine, line, names],
   );
-  const white = useMemo(() => (views ? chances(mainFens, views) : []), [views, mainFens]);
+  const white = useMemo(() => (views ? chances(fensOfLine, views) : []), [views, fensOfLine]);
   const accuracy = useMemo(
     () => (graded ? { w: gameAccuracy(white, graded, "w"), b: gameAccuracy(white, graded, "b") } : { w: null, b: null }),
     [graded, white],
   );
-  // The game position on the board: null once your own line leaves the game.
-  const inGame = !exploring || index <= branch ? index : null;
-  const shownGrade = graded && inGame !== null && inGame > 0 ? graded[inGame - 1] : null;
-  const bestNow = views && inGame !== null ? views[inGame]?.best : null;
-  // Badges for the moves of the game in the list (not your own moves).
-  const marks = graded ? line.map((_, i) => (i < (exploring ? branch : line.length) && graded[i] ? <MoveMark grade={graded[i].grade} /> : null)) : undefined;
-  const markNames = graded ? line.map((_, i) => (i < (exploring ? branch : line.length) && graded[i] ? GRADE_NAMES[graded[i].grade] : null)) : undefined;
+  const shownGrade = graded && index > 0 ? graded[index - 1] : null;
+  const bestNow = views?.[index]?.best ?? null;
+  // A badge beside each move in the list.
+  const marks = graded ? line.map((_, i) => (graded[i] ? <MoveMark grade={graded[i].grade} /> : null)) : undefined;
+  const markNames = graded ? line.map((_, i) => (graded[i] ? GRADE_NAMES[graded[i].grade] : null)) : undefined;
 
   const sans = useMemo(() => positions.map((p) => p.san), [positions]);
   useMoveSounds(sans, index);
   const fens = useMemo(() => positions.slice(0, index + 1).map((p) => p.fen), [positions, index]);
   const opening = useOpening(startFen === START_FEN ? fens : []);
 
+  // Any move picked by hand stops the playback.
+  const last = positions.length - 1;
   const goTo = useCallback(
     (next: number) => {
-      setIndex(Math.max(0, Math.min(positions.length - 1, next)));
+      setIndex(Math.max(0, Math.min(last, next)));
       setSelected(null);
+      setPlaying(false);
     },
-    [positions.length],
+    [last],
   );
+
+  // Playback: one move a second, stopping at the end. Play at the end
+  // starts again from the first move.
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setTimeout(() => {
+      const next = Math.min(index + 1, last);
+      setIndex(next);
+      if (next >= last) setPlaying(false);
+    }, PLAY_MS);
+    return () => clearTimeout(timer);
+  }, [playing, index, last]);
+  const togglePlay = useCallback(() => {
+    if (playing) {
+      setPlaying(false);
+      return;
+    }
+    if (index >= last) setIndex(0);
+    setPlaying(true);
+  }, [playing, index, last]);
 
   const targets = useMemo(() => {
     if (selected === null) return new Set<number>();
     return new Set(chess.moves({ square: squareName(selected) as never, verbose: true }).map((m) => squareIndex(m.to)));
   }, [chess, selected]);
 
-  // A move on the board: follow the game if it is the move played, or
-  // start your own line from here.
+  // A move on the free board: follow the line if it is the next move, or
+  // start a new line from here.
   function play(from: number, to: number, promote?: string) {
     let move;
     try {
@@ -230,12 +246,6 @@ export default function Analysis({ source, me }: { source: Source; me: User }) {
     if (selected !== null) attempt(selected, square);
   }
 
-  function backToGame() {
-    setLine(mainline);
-    setIndex(Math.min(index, Math.max(0, branch)));
-    setSelected(null);
-  }
-
   async function ask() {
     setAsking(true);
     setMessage("");
@@ -257,10 +267,10 @@ export default function Analysis({ source, me }: { source: Source; me: User }) {
     toPgn(line, {
       white: loaded?.white ?? "White",
       black: loaded?.black ?? "Black",
-      result: exploring ? "*" : (loaded?.result ?? "*"),
+      result: loaded?.result ?? "*",
       date: loaded?.playedAt,
       event: source.kind === "free" ? "KhanalChess analysis" : source.kind === "bot" ? "KhanalChess vs KhanalBot" : "KhanalChess online game",
-      termination: exploring ? undefined : loaded?.summary || undefined,
+      termination: loaded?.summary || undefined,
     });
 
   async function copy(text: string, what: string) {
@@ -324,7 +334,8 @@ export default function Analysis({ source, me }: { source: Source; me: User }) {
       taken={{ pieces: mat[color], color: color === "w" ? "b" : "w", plus: color === "w" ? mat.diff : -mat.diff }}
     />
   );
-  const fresh = suggestion && suggestion.fen === shown.fen ? suggestion : null;
+  const fresh = !review && suggestion && suggestion.fen === shown.fen ? suggestion : null;
+  const arrow = fresh?.move ?? bestNow;
   const check = chess.inCheck() ? squares.indexOf(turn === "w" ? "K" : "k") : null;
   const ended = chess.isCheckmate() ? "Checkmate" : chess.isStalemate() ? "Stalemate" : chess.isDraw() ? "Draw" : null;
 
@@ -334,7 +345,7 @@ export default function Analysis({ source, me }: { source: Source; me: User }) {
         <a className="icon-btn" href="#" aria-label="Back to home">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
         </a>
-        <h1>{source.kind === "free" ? "Analysis" : "Review"}</h1>
+        <h1>{review ? "Game review" : "Analysis"}</h1>
         <span className="icon-btn" aria-hidden="true" />
       </header>
 
@@ -350,16 +361,10 @@ export default function Analysis({ source, me }: { source: Source; me: User }) {
             glides={shown.glides}
             moveKey={index}
             flipped={flipped}
-            disabled={promotion !== null}
-            arrows={
-              fresh
-                ? [{ from: squareIndex(fresh.move.slice(0, 2)), to: squareIndex(fresh.move.slice(2, 4)) }]
-                : bestNow
-                  ? [{ from: squareIndex(bestNow.slice(0, 2)), to: squareIndex(bestNow.slice(2, 4)) }]
-                  : []
-            }
+            disabled={review || promotion !== null}
+            arrows={arrow ? [{ from: squareIndex(arrow.slice(0, 2)), to: squareIndex(arrow.slice(2, 4)) }] : []}
             badge={shownGrade && shown.lastMove ? { square: shown.lastMove[1], node: <MoveMark grade={shownGrade.grade} /> } : null}
-            canDrag={(square) => colorOf(squares[square]) === turn}
+            canDrag={(square) => !review && colorOf(squares[square]) === turn}
             onSquare={onSquare}
             onPick={(square) => setSelected(square)}
             onDrop={(from, to) => attempt(from, to)}
@@ -380,7 +385,7 @@ export default function Analysis({ source, me }: { source: Source; me: User }) {
           )}
         </div>
         {bar(bottom)}
-        <MoveNav index={index} last={positions.length - 1} onGo={goTo} />
+        <MoveNav index={index} last={last} onGo={goTo} playing={review ? playing : undefined} onPlay={review ? togglePlay : undefined} />
       </section>
 
       <section className="side">
@@ -392,30 +397,20 @@ export default function Analysis({ source, me }: { source: Source; me: User }) {
             {opening.name}
           </p>
         )}
-        {exploring && (
-          <p className="viewing-note">
-            Your own line from move {Math.floor(branch / 2) + 1}.
-            <button type="button" onClick={backToGame}>Back to the game</button>
-          </p>
-        )}
         <p className="message" aria-live="polite">{message}</p>
 
-        {source.kind !== "free" && finished && (
+        {review && finished && (
           <GameReport
             report={report}
             graded={graded}
             white={white}
             names={{ white: loaded.white, black: loaded.black }}
             accuracy={accuracy}
-            fens={mainFens}
-            sans={mainPositions.slice(1).map((p) => p.san ?? "")}
+            fens={fensOfLine}
+            sans={positions.slice(1).map((p) => p.san ?? "")}
             views={views ?? []}
-            shown={inGame}
-            onGo={(position) => {
-              setLine(mainline);
-              setIndex(position);
-              setSelected(null);
-            }}
+            shown={index}
+            onGo={goTo}
           />
         )}
 
@@ -427,24 +422,30 @@ export default function Analysis({ source, me }: { source: Source; me: User }) {
           markNames={markNames}
         />
 
-        <section className="panel engine" aria-label="KhanalBot's view">
-          <div className="engine-row">
-            <button type="button" className="btn btn-gold" disabled={asking || !!ended} onClick={() => void ask()}>
-              {asking ? "Thinking…" : "Suggest a move"}
-            </button>
-            {fresh && (
-              <p className="engine-best">
-                <strong>{fresh.san}</strong> <span className="engine-eval">{evalText(fresh)}</span>
-              </p>
-            )}
-          </div>
-          {fresh && (
-            <div className="eval-bar" role="meter" aria-label="Who is better" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(whiteShare(fresh))}>
-              <span style={{ width: `${whiteShare(fresh)}%` }} />
+        {review ? (
+          <a className="btn try-moves" href={line.length && index ? `#analysis/${line.slice(0, index).join(".")}` : "#analysis"}>
+            Try your own moves from here
+          </a>
+        ) : (
+          <section className="panel engine" aria-label="KhanalBot's view">
+            <div className="engine-row">
+              <button type="button" className="btn btn-gold" disabled={asking || !!ended} onClick={() => void ask()}>
+                {asking ? "Thinking…" : "Suggest a move"}
+              </button>
+              {fresh && (
+                <p className="engine-best">
+                  <strong>{fresh.san}</strong> <span className="engine-eval">{evalText(fresh)}</span>
+                </p>
+              )}
             </div>
-          )}
-          <p className="engine-note">KhanalBot looks {fresh ? `${fresh.depth} moves` : "a few moves"} ahead. Right-click and drag on the board to draw your own arrows.</p>
-        </section>
+            {fresh && (
+              <div className="eval-bar" role="meter" aria-label="Who is better" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(whiteShare(fresh))}>
+                <span style={{ width: `${whiteShare(fresh)}%` }} />
+              </div>
+            )}
+            <p className="engine-note">KhanalBot looks {fresh ? `${fresh.depth} moves` : "a few moves"} ahead. Right-click and drag on the board to draw your own arrows.</p>
+          </section>
+        )}
 
         <nav className="actions" aria-label="Board actions">
           <button type="button" className="action-new" onClick={() => void copy(pgn(), "PGN")}>

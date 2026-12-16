@@ -51,17 +51,23 @@ on AWS in Sydney.
 - Name changes: your first change is free, any time after you sign in;
   after a change the next one waits 90 days. The server checks it (PATCH
   /me answers 403 with the date it opens), and Profile shows that date.
-- Review and analysis: step through any finished game from your history
-  with the arrow keys, try your own lines, ask KhanalBot for a move with an
-  evaluation bar (POST /analyse), copy or download the PGN, or set up a
-  position from a FEN on the free analysis board. The opening's name
-  shows as you play, from the public-domain lichess opening list.
+- Review and analysis: a game review shows a finished game as it was
+  played, with the pieces fixed: step through it with the buttons or the
+  arrow keys, or press Play (or the space bar) to watch it move by move.
+  Try your own moves from here opens the free analysis board at that
+  position, where you move the pieces, ask KhanalBot for a move with an
+  evaluation bar (POST /analyse) or set up a position from a FEN. Both
+  copy or download the PGN. The opening's name shows as you play, from
+  the public-domain lichess opening list.
 - Game reports: after a finished game, Stockfish 19 runs in your own
   browser (a WebAssembly worker, so the server does no engine work) and
   grades every move from Brilliant to Blunder, with each side's accuracy,
-  an evaluation graph, the best move as an arrow and a short comment on
-  each move. The server only counts and keeps the report (GET, POST and
-  PUT /analyses/{kind}/{id}), so opening it again is free and instant.
+  an evaluation graph, the key moments (brilliant and great moves,
+  misses, mistakes and blunders) to jump to, the best move as an arrow
+  and a short comment on each move. Review game at the end of a game
+  starts the report by itself. The server only counts and keeps the
+  report (GET, POST and PUT /analyses/{kind}/{id}), so opening it again
+  is free and instant.
 - Ratings while you play: both players' ratings beside their names, and
   what a win, a draw or a loss would do to yours, worked out in the
   browser with the same Elo maths as the server (frontend/src/elo.ts).

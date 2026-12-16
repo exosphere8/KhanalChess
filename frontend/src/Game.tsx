@@ -392,7 +392,7 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
   });
   const moves = history.slice(1).map((p) => p.uci ?? "");
   const review = () => {
-    if (mode === "bot" && gameId !== null) window.location.hash = `#review/bot/${gameId}`;
+    if (mode === "bot" && gameId !== null) window.location.hash = `#review/bot/${gameId}/report`;
     else window.location.hash = `#analysis/${moves.join(".")}`;
   };
   let overTitle = "";
