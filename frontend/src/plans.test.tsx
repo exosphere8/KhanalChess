@@ -25,6 +25,8 @@ describe("The plans notice", () => {
     render(<PlansNotice now={Date.UTC(2026, 11, 15)} />);
     const notice = screen.getByRole("region", { name: "Free and Pro, from 1 January 2027" });
     expect(notice.textContent).toContain("5 puzzles a day, plus the daily puzzle");
+    expect(notice.textContent).toContain("3 game reports a day");
+    expect(notice.textContent).toContain("Unlimited puzzles, and 10 game reports a day");
     expect(notice.textContent).toContain("Unlimited puzzles");
     fireEvent.click(screen.getByRole("button", { name: "Got it" }));
     expect(screen.queryByRole("region")).toBeNull();

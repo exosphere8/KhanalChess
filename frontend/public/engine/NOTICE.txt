@@ -1,0 +1,18 @@
+Game analysis on KhanalChess uses Stockfish, run in your own browser.
+
+  Stockfish.js 19.0.2, the "lite, single-threaded" build
+  stockfish-19-lite-single.js and stockfish-19-lite-single.wasm
+  Copyright (c) 2026 Chess.com, LLC, and the Stockfish authors:
+  T. Romstad, M. Costalba, J. Kiiski, G. Linscott and other contributors.
+  Network by Chris Bao (sscg13).
+
+These two files are free software under the GNU General Public License,
+version 3 (COPYING.txt in this folder). They are shipped unchanged, as
+published on npm (package "stockfish", version 19.0.2).
+
+The source code:
+  https://github.com/nmrugg/stockfish.js/tree/v19.0.2
+  https://github.com/official-stockfish/Stockfish
+
+The rest of KhanalChess is under its own MIT licence; it only talks to
+the engine through the UCI protocol in a separate Web Worker.

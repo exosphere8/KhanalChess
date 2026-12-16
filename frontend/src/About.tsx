@@ -26,6 +26,11 @@ export default function About() {
         You can play KhanalBot, players online, puzzles and friends on the same device.
         Every move is checked on our server, which runs on AWS in Sydney.
       </p>
+      <p>
+        Game reports use <a href="https://stockfishchess.org" rel="noopener">Stockfish</a>, the free chess engine,
+        running in your own browser. It is free software under the GNU GPL version 3:
+        see <a href="/engine/NOTICE.txt">where its source code is</a>.
+      </p>
 
       <h2>Support</h2>
       <p>Questions, problems or ideas? I would love to hear from you.</p>

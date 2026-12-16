@@ -1,3 +1,5 @@
+import type { ReportData } from "./report";
+
 // One place for the API address. In production it is /api on the site's own
 // address (Caddy sends it to the API); locally the default is port 8000.
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -244,3 +246,21 @@ export const askRematch = (id: number) =>
 
 // The link that opens a challenge.
 export const challengeLink = (code: string) => `${window.location.origin}/#join/${code}`;
+
+// Game reports (Stockfish runs in the browser; the server counts reports
+// against the daily limit and keeps them). left_today is null when there
+// is no limit today.
+export type AnalysisLimits = {
+  plan: "free" | "pro";
+  left_today: number | null;
+  per_day: number;
+  free_per_day: number;
+  pro_per_day: number;
+  limits_from: string;
+};
+export type AnalysisState = AnalysisLimits & { started: boolean; report: ReportData | null };
+export const getAnalysis = (kind: "bot" | "online", id: number) => call<AnalysisState>(`/analyses/${kind}/${id}`);
+export const startAnalysis = (kind: "bot" | "online", id: number) =>
+  call<AnalysisLimits & { started: true }>(`/analyses/${kind}/${id}`, post());
+export const saveAnalysis = (kind: "bot" | "online", id: number, report: ReportData) =>
+  call<{ saved: true }>(`/analyses/${kind}/${id}`, { method: "PUT", body: JSON.stringify(report) });

@@ -1,7 +1,10 @@
 import { useState } from "react";
 
-// Free and Pro plans, as the server has them (backend/puzzles.py).
+// Free and Pro plans, as the server has them (backend/puzzles.py and
+// backend/analyses.py).
 export const FREE_PER_DAY = 5;
+export const FREE_REPORTS = 3;
+export const PRO_REPORTS = 10;
 export const PLANS_START = "1 January 2027";
 // The notice stays on Home until it is closed, or until the end of January.
 const NOTICE_UNTIL = Date.UTC(2027, 1, 1);
@@ -35,11 +38,13 @@ export function PlansNotice({ now = Date.now() }: { now?: number }) {
       <ul className="plans-list">
         <li>
           <strong>Free</strong>
-          <span>{FREE_PER_DAY} puzzles a day, plus the daily puzzle.</span>
+          <span>
+            {FREE_PER_DAY} puzzles a day, plus the daily puzzle, and {FREE_REPORTS} game reports a day.
+          </span>
         </li>
         <li>
           <strong>Pro</strong>
-          <span>Unlimited puzzles.</span>
+          <span>Unlimited puzzles, and {PRO_REPORTS} game reports a day.</span>
         </li>
       </ul>
       <button type="button" className="chip chip-gold" onClick={close}>Got it</button>

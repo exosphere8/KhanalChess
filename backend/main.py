@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from backend import (
+    analyses,
     bot,
     friends,
     games,
@@ -78,6 +79,31 @@ class AnalyseRequest(BaseModel):
 class PuzzleResultRequest(BaseModel):
     solved: bool
     hinted: bool = False
+
+
+UCI_MOVE = r"^[a-h][1-8][a-h][1-8][qrbn]?$"
+CENTIPAWNS = Field(default=None, ge=-100_000, le=100_000)
+MATE_IN = Field(default=None, ge=-500, le=500)
+
+
+class EngineView(BaseModel):
+    """The engine's view of one position, from White's side: a score in
+    centipawns or moves to mate (positive when White mates), the best move,
+    and the second best move's score. All empty when the game is over."""
+
+    model_config = {"extra": "forbid"}
+    cp: int | None = CENTIPAWNS
+    mate: int | None = MATE_IN
+    best: str | None = Field(default=None, pattern=UCI_MOVE)
+    cp2: int | None = CENTIPAWNS
+    mate2: int | None = MATE_IN
+
+
+class ReportRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    engine: str = Field(min_length=1, max_length=40)
+    depth: int = Field(ge=1, le=60)
+    positions: list[EngineView] = Field(min_length=1, max_length=2001)
 
 
 class FriendRequest(BaseModel):
@@ -529,3 +555,39 @@ def puzzle_result(puzzle_id: int, body: PuzzleResultRequest, request: Request):
         return puzzles.record(user["id"], puzzle_id, body.solved, body.hinted)
     except puzzles.PuzzleError as error:
         raise _puzzle_error(error) from None
+
+
+# Game reports (backend/analyses.py): the browser runs the engine, the
+# server counts reports against the daily limit and keeps them.
+
+
+def _analysis_error(error: analyses.AnalysisError) -> HTTPException:
+    return HTTPException(status_code=error.status, detail=error.detail)
+
+
+@app.get("/analyses/{kind}/{game_id}")
+def get_analysis(kind: str, game_id: int, request: Request):
+    user = signed_in_user(request)
+    try:
+        return analyses.get(user["id"], kind, game_id)
+    except analyses.AnalysisError as error:
+        raise _analysis_error(error) from None
+
+
+@app.post("/analyses/{kind}/{game_id}")
+def start_analysis(kind: str, game_id: int, request: Request):
+    user = signed_in_user(request)
+    try:
+        return analyses.start(user["id"], kind, game_id)
+    except analyses.AnalysisError as error:
+        raise _analysis_error(error) from None
+
+
+@app.put("/analyses/{kind}/{game_id}")
+def save_analysis(kind: str, game_id: int, body: ReportRequest, request: Request):
+    user = signed_in_user(request)
+    try:
+        analyses.save(user["id"], kind, game_id, body.model_dump())
+    except analyses.AnalysisError as error:
+        raise _analysis_error(error) from None
+    return {"saved": True}

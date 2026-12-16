@@ -20,7 +20,7 @@ on AWS in Sydney.
 - Version: GET /version answers with the commit the server was built from,
   or "unknown" when it is not set.
 - Database: users, identities, sessions, games, friendships,
-  online_games, challenges and puzzle_attempts tables,
+  online_games, challenges, puzzle_attempts and analyses tables,
   created by a small
   migration runner (numbered SQL files, each applied once). With
   RUN_MIGRATIONS=1 the container applies new migrations before it starts.
@@ -43,7 +43,8 @@ on AWS in Sydney.
   solution move by move, a streak and a daily puzzle (GET /puzzles/next,
   /puzzles/daily, /puzzles/{id}, POST /puzzles/{id}/result).
 - Free and Pro plans, from 1 January 2027: Free has 5 new puzzles a day
-  plus the daily puzzle; Pro has unlimited puzzles. The limit switches on
+  plus the daily puzzle and 3 game reports a day; Pro has unlimited
+  puzzles and 10 game reports a day. The limit switches on
   by itself that day (backend/puzzles.py); until then a notice on Home and
   a line in Puzzles say what is coming. Pro is set by hand for now (the
   users.plan column), as there are no payments yet.
@@ -55,6 +56,12 @@ on AWS in Sydney.
   evaluation bar (POST /analyse), copy or download the PGN, or set up a
   position from a FEN on the free analysis board. The opening's name
   shows as you play, from the public-domain lichess opening list.
+- Game reports: after a finished game, Stockfish 19 runs in your own
+  browser (a WebAssembly worker, so the server does no engine work) and
+  grades every move from Brilliant to Blunder, with each side's accuracy,
+  an evaluation graph, the best move as an arrow and a short comment on
+  each move. The server only counts and keeps the report (GET, POST and
+  PUT /analyses/{kind}/{id}), so opening it again is free and instant.
 - Ratings while you play: both players' ratings beside their names, and
   what a win, a draw or a loss would do to yours, worked out in the
   browser with the same Elo maths as the server (frontend/src/elo.ts).
@@ -259,6 +266,8 @@ database $21.01), paid from credits.
 - docs/chess-experience-decision.md: puzzles made with Stockfish, review
   and analysis, a stronger KhanalBot, sounds, settings and deleting an
   account.
+- docs/game-analysis-decision.md: game reports with Stockfish running in
+  the browser, how moves are graded, and the daily limits.
 
 Each record states its own status at the top.
 
@@ -340,8 +349,12 @@ migration command above again.
    (done).
 6. Rematches and clocks (done).
 7. Puzzles, game review, analysis, sounds, premoves and account deletion
-   (done). Spectators and more puzzles next.
+   (done).
+8. Game reports with move grades and accuracy (done). Spectators and
+   more puzzles next.
 
 ## License
 
-MIT
+MIT, except frontend/public/engine: that is Stockfish 19 (the
+stockfish.js build), which is GPL v3. Its licence and source links are
+in COPYING.txt and NOTICE.txt beside it.

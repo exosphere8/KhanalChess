@@ -1046,3 +1046,92 @@ button.move.current { background: var(--accent); color: var(--deep); }
 .theme-text strong { color: var(--text); font-weight: 600; }
 .theme-text small { color: var(--muted); font-size: 0.88rem; }
 .theme-option.chosen .theme-text strong::after { content: " ✓"; color: var(--accent); }
+
+/* Game reports: Stockfish's grade for every move. Each grade has its own
+   colour, the same in every theme. */
+:root {
+  --grade-brilliant: #1BAAA6;
+  --grade-great: #4F86C6;
+  --grade-best: #5FA843;
+  --grade-excellent: #7DB24E;
+  --grade-good: #8FA56E;
+  --grade-book: #A5835C;
+  --grade-inaccuracy: #E2B227;
+  --grade-mistake: #EE8A2E;
+  --grade-miss: #E35F52;
+  --grade-blunder: #D2372B;
+}
+.mark {
+  display: inline-grid; place-items: center; flex: none;
+  width: 1.15rem; height: 1.15rem; border-radius: 50%;
+  background: var(--mark); color: #fff;
+  font-size: 0.66rem; font-weight: 800; line-height: 1; letter-spacing: -0.06em;
+}
+.mark svg { width: 0.8rem; height: 0.8rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mark svg .fill { fill: currentColor; stroke: none; }
+.mark-brilliant { --mark: var(--grade-brilliant); }
+.mark-great { --mark: var(--grade-great); }
+.mark-best { --mark: var(--grade-best); }
+.mark-excellent { --mark: var(--grade-excellent); }
+.mark-good { --mark: var(--grade-good); }
+.mark-book { --mark: var(--grade-book); }
+.mark-inaccuracy { --mark: var(--grade-inaccuracy); color: #3A2A00; }
+.mark-mistake { --mark: var(--grade-mistake); }
+.mark-miss { --mark: var(--grade-miss); }
+.mark-blunder { --mark: var(--grade-blunder); }
+/* In the move list, after the move; on the board, in the moved piece's corner. */
+button.move:has(.mark) { display: inline-flex; align-items: center; gap: 0.25rem; }
+.move .mark { width: 1rem; height: 1rem; font-size: 0.58rem; }
+.move .mark svg { width: 0.7rem; height: 0.7rem; }
+.square-badge { position: absolute; top: 3%; right: 3%; z-index: 3; width: 36%; height: 36%; pointer-events: none; animation: pop 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.square-badge .mark { width: 100%; height: 100%; font-size: clamp(0.5rem, 1.5vw, 0.9rem); box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
+.square-badge .mark svg { width: 70%; height: 70%; }
+
+.report { gap: 0.6rem; }
+.report .btn { margin: 0; }
+.report-note { margin: 0; color: var(--muted); font-size: 0.95rem; }
+.report-limit { margin: 0; color: var(--dim); font-size: 0.85rem; }
+.report-progress { height: 0.6rem; overflow: hidden; border-radius: 999px; background: var(--deep); box-shadow: inset 0 0 0 1px var(--line); }
+.report-progress span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 200ms ease-out; }
+
+.accuracy { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.accuracy-card { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0.45rem 0.5rem; border-radius: 10px; }
+.accuracy-card.white { background: var(--text); color: var(--deep); }
+.accuracy-card.black { background: var(--deep); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.accuracy-card strong { font-size: 1.8rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.accuracy-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem; font-weight: 600; }
+.accuracy-label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
+
+.eval-graph { display: block; width: 100%; height: 5rem; flex: none; overflow: visible; border-radius: 8px; cursor: pointer; }
+.eval-graph-black { fill: var(--deep); }
+.eval-graph-white { fill: color-mix(in srgb, var(--text) 88%, transparent); }
+.eval-graph-middle { stroke: var(--dim); stroke-width: 1; stroke-dasharray: 3 3; }
+.eval-graph-now { stroke: var(--accent); stroke-width: 2; }
+.eval-graph-dot { stroke-width: 7; stroke-linecap: round; }
+.dot-brilliant { stroke: var(--grade-brilliant); }
+.dot-great { stroke: var(--grade-great); }
+.dot-mistake { stroke: var(--grade-mistake); }
+.dot-miss { stroke: var(--grade-miss); }
+.dot-blunder { stroke: var(--grade-blunder); }
+
+.report-now { display: flex; flex-direction: column; gap: 0.35rem; min-height: 2.8rem; }
+.report-comment { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0; line-height: 1.35; }
+.report-comment .mark { margin-top: 0.1rem; }
+.report-eval { display: flex; align-items: center; gap: 0.4rem; margin: 0; color: var(--muted); font-size: 0.95rem; }
+.report-eval .engine-eval { margin: 0; color: var(--text); }
+.report-eval strong { color: var(--accent); }
+
+.grade-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.grade-table th, .grade-table td { padding: 0.12rem 0.3rem; text-align: center; }
+.grade-table thead th { max-width: 6rem; overflow: hidden; color: var(--muted); font-size: 0.8rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.grade-table tbody th { display: flex; align-items: center; gap: 0.45rem; font-weight: 600; text-align: left; }
+.grade-table .mark { width: 1rem; height: 1rem; font-size: 0.58rem; }
+.grade-table .mark svg { width: 0.7rem; height: 0.7rem; }
+.grade-table td { font-variant-numeric: tabular-nums; }
+.grade-table tbody tr + tr { border-top: 1px solid var(--line); }
+
+/* On wide screens the review's side column scrolls as one. */
+@media (min-width: 900px) {
+  .analysis .side { overflow-y: auto; padding-right: 0.25rem; }
+  .analysis .side > * { flex-shrink: 0; }
+}
