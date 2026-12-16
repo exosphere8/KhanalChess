@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { colorOf, squareName, type Squares } from "./fen";
 import Piece, { PieceDefs, type PieceType } from "./Pieces";
 import { useSettings } from "./settings";
@@ -32,6 +32,8 @@ type BoardProps = {
   marked?: number[];
   // Arrows the game draws, such as a suggested move.
   arrows?: Arrow[];
+  // A badge in the corner of a square, such as a move's grade.
+  badge?: { square: number; node: ReactNode } | null;
   // Squares whose piece the player may pick up and drag.
   canDrag: (index: number) => boolean;
   onSquare: (index: number) => void;
@@ -239,6 +241,7 @@ export default function Board(props: BoardProps) {
                 <Piece type={piece.toLowerCase() as PieceType} color={color} />
               </span>
             )}
+            {props.badge?.square === index && <span className="square-badge">{props.badge.node}</span>}
             {settings.hints && targets.has(index) && (
               <span className={color ? "hint capture" : "hint"} aria-hidden="true" />
             )}

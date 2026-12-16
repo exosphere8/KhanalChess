@@ -4,7 +4,8 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 export default [
-  { ignores: ["dist"] },
+  // dist is built; public/engine is Stockfish, shipped as published.
+  { ignores: ["dist", "public/engine"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

@@ -30,7 +30,8 @@ export function openingOf(names: Table, fens: string[]): Opening | null {
   return null;
 }
 
-export function useOpening(fens: string[]): Opening | null {
+// The opening list, once it has loaded (null until then).
+export function useOpeningNames(): Table | null {
   const [names, setNames] = useState<Table | null>(table);
   useEffect(() => {
     if (names) return;
@@ -43,5 +44,16 @@ export function useOpening(fens: string[]): Opening | null {
       alive = false;
     };
   }, [names]);
+  return names;
+}
+
+// Is this position a named opening? (The list is keyed by the board, the
+// side to move and castling.)
+export function isBook(names: Table, fen: string): boolean {
+  return fen.split(" ").slice(0, 3).join(" ") in names;
+}
+
+export function useOpening(fens: string[]): Opening | null {
+  const names = useOpeningNames();
   return names ? openingOf(names, fens) : null;
 }

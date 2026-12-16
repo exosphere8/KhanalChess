@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 type Props = {
   moves: string[];
@@ -7,10 +7,14 @@ type Props = {
   current?: number;
   // Lets the player click a move to see the board after it.
   onPick?: (index: number) => void;
+  // A badge after a move, such as its grade in a game report, and words
+  // for it ("mistake") in the move's label.
+  marks?: (ReactNode | null)[];
+  markNames?: (string | null)[];
 };
 
 // The moves so far in pairs, "1. e4 e5", scrolled to the one shown.
-export default function MoveList({ moves, current = moves.length - 1, onPick }: Props) {
+export default function MoveList({ moves, current = moves.length - 1, onPick, marks, markNames }: Props) {
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     const el = list.current;
@@ -35,11 +39,12 @@ export default function MoveList({ moves, current = moves.length - 1, onPick }: 
       <button
         type="button"
         className={className}
-        aria-label={`${Math.floor(index / 2) + 1}${index % 2 ? "..." : "."} ${san}`}
+        aria-label={`${Math.floor(index / 2) + 1}${index % 2 ? "..." : "."} ${san}${markNames?.[index] ? `, ${markNames[index]}` : ""}`}
         aria-current={index === current || undefined}
         onClick={() => onPick(index)}
       >
         {san}
+        {marks?.[index]}
       </button>
     ) : (
       <span className={className}>{san}</span>
