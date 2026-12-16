@@ -4,6 +4,14 @@ import type { ServerGame } from "./api";
 import { callsTo, fakeServer } from "./fakeServer";
 import { START_FEN } from "./fen";
 import Game from "./Game";
+import { waitForBot } from "./botPace";
+
+// KhanalBot's thinking time (1.3 to 2 seconds) is tested in botPace.test.ts;
+// here it answers at once, and the tests check that it was asked to wait.
+vi.mock("./botPace", async (original) => ({
+  ...(await original<typeof import("./botPace")>()),
+  waitForBot: vi.fn(() => Promise.resolve()),
+}));
 
 const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
 const AFTER_E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2";
@@ -174,9 +182,11 @@ describe("Game against the bot", () => {
     await screen.findByText("KhanalBot · Hard");
     expect(callsTo(fetchMock, "POST", "/games")).toEqual([{ level: 3, side: "white" }]);
 
+    vi.mocked(waitForBot).mockClear();
     click("e2");
     click("e4");
     await waitFor(() => expect(square("e5").getAttribute("aria-label")).toBe("e5, black pawn"));
+    expect(waitForBot).toHaveBeenCalledTimes(1);
     expect(callsTo(fetchMock, "POST", "/games/1/moves")).toEqual([{ move: "e2e4" }]);
     expect(fetchMock.mock.calls.every(([, init]) => init?.credentials === "include")).toBe(true);
     expect(screen.getByRole("region", { name: "Moves" }).textContent).toBe("Moves1.e4e5");

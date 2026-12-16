@@ -26,6 +26,7 @@ import RatingStakes from "./RatingStakes";
 import { after, material, outcomeOf, playOn, REASONS, replay, START, type Outcome, type Position } from "./positions";
 import PromotionPicker from "./PromotionPicker";
 import { botLine, botReply, eventFor, type BotEvent } from "./quips";
+import { waitForBot } from "./botPace";
 
 export type Mode = "bot" | "friend";
 
@@ -233,10 +234,12 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
       }
       if (gameId === null) return;
       setThinking(true);
+      const asked = Date.now();
       // One request: the server checks your move and answers with the bot's.
       const { game: saved, reply } = await playGameMove(gameId, uci);
       const result = serverOutcome(saved);
       if (reply) {
+        await waitForBot(asked);
         const bot = playOn(mine.fen, reply);
         setHistory([...next, bot.position]);
         react(bot.move.san, true, result);
@@ -298,10 +301,14 @@ export default function Game({ mode, playerName }: { mode: Mode; playerName: str
     // The server starts the game; as Black, it brings the bot's first move.
     setThinking(true);
     try {
+      const asked = Date.now();
       const game = await startGame(lvl, mySide === "w" ? "white" : "black");
       load(game);
       if (game.moves.length) {
-        // Slide the bot's opening move in.
+        // The board starts empty; the bot's opening move slides in once it
+        // has thought.
+        setHistory([START]);
+        await waitForBot(asked);
         setHistory([START, playOn(START_FEN, game.moves[0]).position]);
       }
       say("bot", botLine("start"));
