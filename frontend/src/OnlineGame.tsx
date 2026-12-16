@@ -443,7 +443,7 @@ export default function OnlineGame({ id, me }: { id: number; me: User }) {
     return { pieces: mat[c], color: (c === "w" ? "b" : "w") as Color, plus: c === "w" ? mat.diff : -mat.diff };
   };
   const opponentGone = opponent.id === null;
-  const review = () => (window.location.hash = `#review/online/${id}`);
+  const review = () => (window.location.hash = `#review/online/${id}/report`);
   const overTitle = game.winner === null ? "Draw" : game.winner === myColor ? "You won!" : `${opponent.display_name} wins`;
   const overTone = game.winner === null ? "draw" : game.winner === myColor ? "win" : "loss";
   const top = flipped ? "white" : "black";

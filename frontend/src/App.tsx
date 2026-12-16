@@ -21,6 +21,8 @@ import TabBar from "./TabBar";
 // The hash picks the screen (# home, #new, #play, #play-friend, #online,
 // #online/3, #join/<code>, #profile, #friends, #leaderboard, #player/12,
 // #puzzles, #puzzles/daily, #puzzles/7, #review/bot/4, #review/online/9,
+// #review/bot/4/report (the review from the end of a game, which starts
+// the report by itself),
 // #analysis, #analysis/e2e4.e7e5, #settings, #more, #about), so the back
 // button works without a router.
 const subscribe = (onChange: () => void) => {
@@ -34,7 +36,7 @@ const PENDING = "kc-after-sign-in";
 const PLAYER = /^#player\/(\d{1,15})$/;
 const JOIN = /^#join\/([\w-]{8,40})$/;
 const ONLINE_GAME = /^#online\/(\d{1,15})$/;
-const REVIEW = /^#review\/(bot|online)\/(\d{1,15})$/;
+const REVIEW = /^#review\/(bot|online)\/(\d{1,15})(\/report)?$/;
 const ANALYSIS = /^#analysis(?:\/((?:[a-h][1-8][a-h][1-8][qrbn]?)(?:\.[a-h][1-8][a-h][1-8][qrbn]?){0,599}))?$/;
 const PUZZLES = /^#puzzles(?:\/(daily|\d{1,9}))?$/;
 
@@ -114,6 +116,7 @@ export default function App() {
           key={hash}
           source={{ kind: review[1] as "bot" | "online", id: Number(review[2]) }}
           me={me}
+          autoStart={review[3] !== undefined}
         />
       );
     }

@@ -1,24 +1,29 @@
 import { Chess } from "chess.js";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, getAnalysis, saveAnalysis, startAnalysis, type AnalysisLimits } from "./api";
 import { analyseGame } from "./engine";
 import EvalGraph from "./EvalGraph";
 import MoveMark from "./MoveMark";
-import { GRADE_NAMES, GRADES, scoreText, type Graded, type ReportData, type View } from "./report";
+import { GRADE_NAMES, GRADES, scoreText, type Grade, type Graded, type ReportData, type View } from "./report";
 
 export type GameRef = { kind: "bot" | "online"; id: number };
 
 type Phase = "loading" | "ready" | "running" | "done" | "limit" | "failed";
 
+// The moves worth a look, as Key moments.
+const KEY: Grade[] = ["brilliant", "great", "miss", "mistake", "blunder"];
+
 // A game's report: the one saved on the server, or a new one made by
-// running Stockfish in this browser. fens are the game's positions.
-export function useGameReport(game: GameRef | null, fens: string[]) {
+// running Stockfish in this browser. fens are the game's positions. With
+// autoStart a game with no report yet starts one once, without a click.
+export function useGameReport(game: GameRef | null, fens: string[], autoStart = false) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [limits, setLimits] = useState<AnalysisLimits | null>(null);
   const [started, setStarted] = useState(false);
   const [data, setData] = useState<ReportData | null>(null);
   const [done, setDone] = useState(0);
   const run = useRef<{ stop: () => void } | null>(null);
+  const auto = useRef(autoStart);
   const kind = game?.kind;
   const id = game?.id ?? 0;
   const positions = fens.length;
@@ -48,7 +53,7 @@ export function useGameReport(game: GameRef | null, fens: string[]) {
   // Leaving the page stops the engine.
   useEffect(() => () => run.current?.stop(), []);
 
-  async function start() {
+  const start = useCallback(async () => {
     if (!kind) return;
     try {
       setLimits(await startAnalysis(kind, id));
@@ -73,7 +78,13 @@ export function useGameReport(game: GameRef | null, fens: string[]) {
     } finally {
       run.current = null;
     }
-  }
+  }, [kind, id, fens]);
+
+  useEffect(() => {
+    if (phase !== "ready" || !auto.current) return;
+    auto.current = false;
+    void start();
+  }, [phase, start]);
 
   return { phase, limits, started, data, done, total: positions, start };
 }
@@ -147,8 +158,8 @@ export default function GameReport({
   fens: string[];
   sans: string[];
   views: View[];
-  // The game position on the board, or null while you try your own line.
-  shown: number | null;
+  // The position on the board, counted in moves from the start.
+  shown: number;
   onGo: (position: number) => void;
 }) {
   const { phase, limits, started, done, total, start } = report;
@@ -187,9 +198,11 @@ export default function GameReport({
     );
   }
 
-  const move = shown !== null && shown > 0 ? shown - 1 : null;
-  const now = shown !== null ? views[shown] : null;
-  const ended = shown !== null && !now?.best;
+  const move = shown > 0 ? shown - 1 : null;
+  const now = views[shown];
+  const ended = !now?.best;
+  const label = (i: number) => `${Math.floor(i / 2) + 1}${i % 2 === 0 ? "." : "..."} ${sans[i]}`;
+  const moments = graded.flatMap((m, i) => (KEY.includes(m.grade) ? [i] : []));
   const counts = (side: 0 | 1) =>
     Object.fromEntries(GRADES.map((g) => [g, graded.filter((m, i) => i % 2 === side && m.grade === g).length]));
   const whiteCounts = counts(0);
@@ -198,6 +211,23 @@ export default function GameReport({
   return (
     <section className="panel report" aria-label="Game report">
       <h2 className="panel-title">Game report</h2>
+      <div className="report-now" aria-live="polite">
+        {move === null ? (
+          <p className="report-note">The start. Press Play, or step through the moves, to see each one graded.</p>
+        ) : (
+          <p className="report-comment">
+            <MoveMark grade={graded[move].grade} />
+            <span>{comment(sans[move], graded[move], fens[move])}</span>
+          </p>
+        )}
+        {now && !ended && (
+          <p className="report-eval">
+            <span className="engine-eval">{scoreText(now.cp, now.mate)}</span>
+            Best now: <strong>{sanOf(fens[shown], now.best!)}</strong>
+          </p>
+        )}
+      </div>
+
       <div className="accuracy">
         {(["w", "b"] as const).map((side) => (
           <div key={side} className={`accuracy-card ${side === "w" ? "white" : "black"}`}>
@@ -210,24 +240,29 @@ export default function GameReport({
 
       <EvalGraph white={white} grades={graded.map((g) => g.grade)} current={shown} onPick={onGo} />
 
-      <div className="report-now" aria-live="polite">
-        {shown === null ? (
-          <p className="report-note">Your own line: the report covers the moves played.</p>
-        ) : move === null ? (
-          <p className="report-note">The start. Step through the game to see each move graded.</p>
+      <section className="moments" aria-label="Key moments">
+        <h3 className="report-sub">Key moments</h3>
+        {moments.length === 0 ? (
+          <p className="report-note">No brilliant moves, misses, mistakes or blunders in this game.</p>
         ) : (
-          <p className="report-comment">
-            <MoveMark grade={graded[move].grade} />
-            <span>{comment(sans[move], graded[move], fens[move])}</span>
-          </p>
+          <ul className="moment-list">
+            {moments.map((i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  className={`moment moment-${graded[i].grade}`}
+                  aria-label={`${label(i)}, ${GRADE_NAMES[graded[i].grade]}`}
+                  aria-pressed={shown === i + 1}
+                  onClick={() => onGo(i + 1)}
+                >
+                  <MoveMark grade={graded[i].grade} />
+                  {label(i)}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
-        {shown !== null && now && !ended && (
-          <p className="report-eval">
-            <span className="engine-eval">{scoreText(now.cp, now.mate)}</span>
-            Best now: <strong>{sanOf(fens[shown], now.best!)}</strong>
-          </p>
-        )}
-      </div>
+      </section>
 
       <table className="grade-table">
         <thead>
