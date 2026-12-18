@@ -75,7 +75,7 @@ def test_a_request_then_accept_makes_friends(make_player):
     sent = client.post("/friends/requests", json={"user_id": bob}, headers=ann_cookie)
     assert sent.json() == {"friend_status": "outgoing"}
     assert client.get("/friends", headers=ann_cookie).json()["outgoing"] == [
-        {"id": bob, "display_name": "Bob friendtest", "rating": 1200}
+        {"id": bob, "display_name": "Bob friendtest", "rating": 600}
     ]
     assert [
         p["id"] for p in client.get("/friends", headers=bob_cookie).json()["incoming"]

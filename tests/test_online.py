@@ -203,7 +203,7 @@ def test_checkmate_moves_both_ratings(game):
     assert over["winner"] == "black"
     assert over["reason"] == "checkmate"
     assert (over["white_change"], over["black_change"]) == (-16, 16)
-    assert (rating(white), rating(black)) == (1184, 1216)
+    assert (rating(white), rating(black)) == (584, 616)
     with pytest.raises(online.OnlineError, match="over"):
         online.play(white.id, started["id"], "a2a3", 4)
     profile = client.get(f"/users/{black.id}", headers=white.headers).json()
@@ -533,7 +533,7 @@ def test_running_out_of_time_loses(make_player):
     )
     assert over["clock"]["white"] == 0
     assert over["clock"]["running"] is None
-    assert (rating(white), rating(black)) == (1184, 1216)
+    assert (rating(white), rating(black)) == (584, 616)
 
 
 def test_a_move_after_the_time_ran_out_is_too_late(make_player):

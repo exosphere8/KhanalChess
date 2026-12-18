@@ -23,7 +23,8 @@ anything, and a refresh lost the game.
      request. The game row is locked while the bot thinks, so two tabs
      cannot move in the same game.
    - POST /games/{id}/resign.
-3. Ratings use Elo with K = 32. Every player starts at 1200. KhanalBot is
+3. Ratings use Elo with K = 32. Every player starts at 600 (1200 until
+   18 December 2026, when migration 012 reset every rating to 600). KhanalBot is
    rated 800, 1200 and 1600 at Easy, Medium and Hard. A rating never drops
    below 100. Threefold repetition and the fifty-move rule end a rated game
    at once (python-chess claim_draw), so it cannot go round in circles.

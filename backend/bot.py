@@ -15,6 +15,13 @@ How it thinks:
 Three levels. Each searches a little deeper, and all stop at a time limit
 so one request cannot hold the small API server for long. The same search
 suggests moves on the analysis board.
+
+Variety: games start from a random line of the opening book
+(backend/book.py). After that the bot picks at random among the moves that
+are about as good as its best (within SPREAD centipawns), so no two games
+go the same way. A move that loses material or misses a mate is never
+among them. Easy and Medium also add random noise to every score, which is
+what makes them weaker.
 """
 
 import random
@@ -22,6 +29,8 @@ import time
 
 import chess
 import chess.polyglot
+
+from backend.book import book_move
 
 VALUES = {
     chess.PAWN: 100,
@@ -111,6 +120,9 @@ _KING_ENDGAME = [
 
 # (search depth, random noise in centipawns) for each level.
 LEVELS = {1: (1, 120), 2: (2, 25), 3: (4, 0)}
+# Moves within this many centipawns (a tenth of a pawn) of the best are all
+# fair picks.
+SPREAD = 10
 TIME_LIMIT = 1.5  # seconds
 MATE = 100_000
 
@@ -264,39 +276,55 @@ class _Search:
         return alpha
 
 
+def _pick(
+    scored: list[tuple[int, int, chess.Move]], spread: int, rng: random.Random
+) -> tuple[int, int, chess.Move]:
+    """A random move among those within spread of the best (noisy) score."""
+    top = max(noisy for noisy, _, _ in scored)
+    return rng.choice([item for item in scored if item[0] >= top - spread])
+
+
 def _best(
     board: chess.Board,
     depth: int,
     noise: int,
     rng: random.Random,
     deadline: float,
+    spread: int = 0,
 ) -> tuple[chess.Move, int, int]:
     """(move, score for the side to move, depth completed)."""
     search = _Search(deadline)
     moves = _ordered(board)
-    best, best_score, done = moves[0], 0, 0
-    # Deepen one ply at a time, keeping the best move of the last full pass.
+    top, top_score, done = moves[0], 0, 0
+    scored: list[tuple[int, int, chess.Move]] = []
+    # Deepen one ply at a time, keeping every score of the last full pass.
     for current in range(1, depth + 1):
         try:
-            scored = []
+            this_pass = []
             alpha = -MATE * 2
             # A copy, so running out of time mid-search leaves the board as
             # it was.
             work = board.copy()
-            for move in _ordered(work, best):
+            for move in _ordered(work, top):
                 work.push(move)
                 score = -search.search(work, current - 1, -MATE * 2, -alpha, 1)
                 work.pop()
-                scored.append((score + rng.randint(0, noise), score, move))
+                this_pass.append((score + rng.randint(0, noise), score, move))
                 if noise == 0:
-                    alpha = max(alpha, score)
-            choice = max(scored, key=lambda item: item[0])
-            best, best_score, done = choice[2], choice[1], current
+                    # Only moves within spread of the best so far need an
+                    # exact score; the rest are cut off below the line.
+                    alpha = max(alpha, score - spread - 1)
+            scored = this_pass
+            _, top_score, top = max(scored, key=lambda item: item[1])
+            done = current
         except _OutOfTime:
             break
-        if abs(best_score) >= MATE - 1000:
+        if abs(top_score) >= MATE - 1000:
             break  # a forced mate was found: no need to look deeper
-    return best, best_score, done
+    if not scored:
+        return top, top_score, done
+    _, score, move = _pick(scored, spread, rng)
+    return move, score, done
 
 
 def choose_move(
@@ -304,9 +332,13 @@ def choose_move(
 ) -> chess.Move:
     """The bot's move in a position that is not over."""
     board = chess.Board(fen)
+    rng = rng or random.Random()
+    move = book_move(board, rng)
+    if move is not None:
+        return move
     depth, noise = LEVELS[level]
     deadline = time.monotonic() + TIME_LIMIT
-    move, _, _ = _best(board, depth, noise, rng or random.Random(), deadline)
+    move, _, _ = _best(board, depth, noise, rng, deadline, SPREAD)
     return move
 
 
