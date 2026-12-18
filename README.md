@@ -37,7 +37,11 @@ on AWS in Sydney.
   which moves your Elo rating (POST /games, POST /games/{id}/moves, POST
   /games/{id}/resign, GET /games/current). The bot is an alpha-beta search
   on python-chess with piece-square tables, a quiescence search and a
-  transposition table, capped at 1.5 seconds a move.
+  transposition table, capped at 1.5 seconds a move. Games start from a
+  random line of a small opening book (33 well-known openings, in
+  backend/book.py), and after that it picks at random among the moves
+  within a tenth of a pawn of its best, so no two games go the same way.
+  Every player starts at a rating of 600.
 - Rated puzzles: puzzles made from real mistakes in Stockfish games
   (scripts/make_puzzles.py), a puzzle rating of their own, hints, the
   solution move by move, a streak and a daily puzzle (GET /puzzles/next,

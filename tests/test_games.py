@@ -95,7 +95,7 @@ def test_start_a_game_as_white(player):
     assert game["moves"] == []
     assert game["status"] == "playing"
     assert game["fen"] == chess.STARTING_FEN
-    assert game["rating"] == 1200
+    assert game["rating"] == games.START_RATING
     assert client.get("/games/current", headers=cookie).json()["game"] == game
 
 
@@ -162,10 +162,13 @@ def test_losing_ends_the_game_and_lowers_the_rating(player, bot_plays):
     assert body["reply"] == "d8h4"
     assert body["game"]["status"] == "lost"
     assert body["game"]["reason"] == "checkmate"
-    # Level 2 is rated 1200, the same as a new player: a loss is -16.
-    assert body["game"]["rating_change"] == -16
-    assert body["game"]["rating"] == 1184
-    assert rating(user_id) == 1184
+    # A new player (600) losing to level 2 (1200) loses only a point: the
+    # loss was expected.
+    loss = games.elo_change(games.START_RATING, 1200, 0.0)
+    assert loss == -1
+    assert body["game"]["rating_change"] == loss
+    assert body["game"]["rating"] == games.START_RATING + loss
+    assert rating(user_id) == games.START_RATING + loss
     assert client.get("/games/current", headers=cookie).json() == {"game": None}
     over = client.post(url, json={"move": "a2a3"}, headers=cookie)
     assert over.status_code == 409
@@ -184,8 +187,10 @@ def test_winning_raises_the_rating(player, bot_plays):
     body = client.post(url, json={"move": "d8h4"}, headers=cookie).json()
     assert body["reply"] is None
     assert body["game"]["status"] == "won"
-    assert body["game"]["rating_change"] == games.elo_change(1200, 800, 1.0)
-    assert rating(user_id) == 1200 + games.elo_change(1200, 800, 1.0)
+    win = games.elo_change(games.START_RATING, 800, 1.0)
+    assert win == 24
+    assert body["game"]["rating_change"] == win
+    assert rating(user_id) == games.START_RATING + win
 
 
 def test_resigning_counts_as_a_loss(player):
@@ -195,7 +200,9 @@ def test_resigning_counts_as_a_loss(player):
     assert response.status_code == 200
     assert response.json()["status"] == "lost"
     assert response.json()["reason"] == "resignation"
-    assert rating(user_id) == 1200 + games.elo_change(1200, 1600, 0.0)
+    assert rating(user_id) == games.START_RATING + games.elo_change(
+        games.START_RATING, 1600, 0.0
+    )
     again = client.post(f"/games/{game['id']}/resign", headers=cookie)
     assert again.status_code == 409
 
@@ -205,7 +212,9 @@ def test_a_new_game_resigns_the_unfinished_one(player):
     first = client.post("/games", json={"level": 2}, headers=cookie).json()
     second = client.post("/games", json={"level": 2}, headers=cookie).json()
     assert second["id"] != first["id"]
-    assert second["rating"] == 1184
+    assert second["rating"] == games.START_RATING + games.elo_change(
+        games.START_RATING, 1200, 0.0
+    )
     with migrate.connect() as conn:
         status = conn.execute(
             "SELECT status FROM games WHERE id = %s", (first["id"],)
@@ -224,7 +233,10 @@ def test_repetition_is_a_draw(player, bot_plays):
         body = client.post(url, json={"move": "f3g1"}, headers=cookie).json()
     assert body["game"]["status"] == "drawn"
     assert body["game"]["reason"] == "threefold repetition"
-    assert rating(user_id) == 1200
+    # A draw against a stronger bot gains points.
+    draw = games.elo_change(games.START_RATING, 1200, 0.5)
+    assert draw == 15
+    assert rating(user_id) == games.START_RATING + draw
 
 
 def test_rating_never_drops_below_the_floor(player, monkeypatch):

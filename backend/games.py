@@ -17,6 +17,7 @@ from backend.migrate import connect
 BOT_RATINGS = {1: 800, 2: 1200, 3: 1600}
 K = 32  # the most one game can move a rating
 FLOOR = 100  # a rating never drops below this
+START_RATING = 600  # a new player's rating (the column default, migration 012)
 
 SCORES = {"won": 1.0, "drawn": 0.5, "lost": 0.0}
 
