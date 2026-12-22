@@ -121,9 +121,9 @@ on AWS in Sydney.
 - Frontend: React, TypeScript, Vite, Vitest, ESLint
 - DevOps: Docker, Docker Compose, GitHub Actions, GHCR, Dependabot,
   gitleaks, Caddy
-- Infrastructure: Terraform on AWS (VPC, RDS, EC2, IAM, SSM Parameter
-  Store and Run Command, GitHub OIDC), with its state in S3; Kubernetes
-  later.
+- Infrastructure: Terraform on AWS (VPC, EC2, EBS, S3, IAM, SSM
+  Parameter Store and Run Command, GitHub OIDC), with its state in S3;
+  Kubernetes later.
 
 ## The pipeline
 
@@ -184,19 +184,29 @@ the API and its database moved to AWS in Sydney on 10 December 2026,
 built with Terraform (infra/):
 
 - Network: a VPC with one public and two private subnets, and no NAT
-  gateway. The database's security group lets in port 5432 only from the
-  API's security group.
-- Database: RDS PostgreSQL 17 (db.t4g.micro, 20 GB gp3, encrypted, not
-  public). Terraform makes the master password as an ephemeral value and
-  sends it write-only to RDS and to an SSM SecureString, so it never
-  enters the Terraform state.
+  gateway.
+- Database: PostgreSQL 17 in a container on the API server, since
+  22 December 2026 (docs/database-on-server-decision.md). It publishes no
+  port: only the API reaches it, over a private Docker network. Its data
+  sits on its own encrypted 5 GB EBS disk, which a new server mounts
+  again. It started on RDS; the move cut the bill from about $34 to
+  about $14 a month.
+- Backups: every night pg_dump goes to a private, encrypted S3 bucket
+  that keeps 14 days. A new server with an empty disk restores the newest
+  one by itself.
+- Terraform makes the database password as an ephemeral value and sends
+  it write-only to an SSM SecureString, so it never enters the Terraform
+  state.
 - API server: one EC2 t4g.micro (ARM) with an Elastic IP, IMDSv2, no SSH
   key and no port 22. Shell access goes through SSM Session Manager.
-- Its IAM role can read exactly three SSM parameters: the database
-  password and the Google client ID and secret.
+- Its IAM role can read exactly four SSM parameters (the database
+  password, where to copy the database from during the move, and the
+  Google client ID and secret) and only the daily/ folder of the backup
+  bucket.
 - The API runs as a systemd service. On every start it reads those
-  parameters into memory and runs the container on 127.0.0.1:8000, with
-  SSL to the database. systemd restarts it after a crash or a reboot.
+  parameters into memory and runs the container on 127.0.0.1:8000.
+  systemd restarts it, and the database, after a crash or a reboot. A
+  1 GB swap file backs up the 1 GB of memory.
 - Frontend: the frontend image runs as a third systemd service on
   127.0.0.1:8080.
 - HTTPS: Caddy runs beside them, gets Let's Encrypt certificates and
@@ -278,6 +288,9 @@ database $21.01), paid from credits.
   account.
 - docs/game-analysis-decision.md: game reports with Stockfish running in
   the browser, how moves are graded, and the daily limits.
+- docs/database-on-server-decision.md: PostgreSQL moves from RDS onto
+  the API server, with its own disk and nightly backups to S3, to cut the
+  AWS bill by about 60%.
 
 Each record states its own status at the top.
 
