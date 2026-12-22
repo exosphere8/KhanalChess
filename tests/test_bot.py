@@ -79,9 +79,13 @@ def test_out_of_the_book_it_picks_among_moves_near_the_best():
     assert len(moves) >= 2
 
 
-def test_suggestions_on_the_analysis_board_do_not_change():
+def test_suggestions_on_the_analysis_board_do_not_change(monkeypatch):
+    # No time limit, so a busy machine cannot stop one search a depth early.
+    monkeypatch.setattr(bot, "TIME_LIMIT", 60)
     after_e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
-    assert bot.suggest(after_e4)["move"] == bot.suggest(after_e4)["move"]
+    first = bot.suggest(after_e4, depth=3)
+    assert first["depth"] == 3
+    assert bot.suggest(after_e4, depth=3)["move"] == first["move"]
 
 
 def test_bot_stops_at_the_time_limit(monkeypatch):
