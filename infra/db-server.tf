@@ -1,5 +1,5 @@
 # PostgreSQL on the API server instead of RDS, to cut the bill from about
-# $34 to about $14 a month: docs/database-on-server-decision.md.
+# $34 to about $13 a month: docs/database-on-server-decision.md.
 
 # The database's own disk. It outlives the server: a new server mounts it
 # again, so replacing the server never loses the data. 5 GB of gp3 costs

@@ -190,7 +190,7 @@ built with Terraform (infra/):
   port: only the API reaches it, over a private Docker network. Its data
   sits on its own encrypted 5 GB EBS disk, which a new server mounts
   again. It started on RDS; the move cut the bill from about $34 to
-  about $14 a month.
+  about $13 a month.
 - Backups: every night pg_dump goes to a private, encrypted S3 bucket
   that keeps 14 days. A new server with an empty disk restores the newest
   one by itself.
