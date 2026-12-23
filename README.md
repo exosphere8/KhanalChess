@@ -183,14 +183,13 @@ The free Render database was due to expire at the end of December, so
 the API and its database moved to AWS in Sydney on 10 December 2026,
 built with Terraform (infra/):
 
-- Network: a VPC with one public and two private subnets, and no NAT
-  gateway.
+- Network: a VPC with one public subnet and no NAT gateway.
 - Database: PostgreSQL 17 in a container on the API server, since
   22 December 2026 (docs/database-on-server-decision.md). It publishes no
   port: only the API reaches it, over a private Docker network. Its data
   sits on its own encrypted 5 GB EBS disk, which a new server mounts
-  again. It started on RDS; the move cut the bill from about $34 to
-  about $13 a month.
+  again. It started on RDS, which was deleted after the move; that cut
+  the bill from about $34 to about $13 a month.
 - Backups: every night pg_dump goes to a private, encrypted S3 bucket
   that keeps 14 days. A new server with an empty disk restores the newest
   one by itself.

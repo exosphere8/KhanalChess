@@ -61,9 +61,9 @@ resource "aws_instance" "api" {
   })
   user_data_replace_on_change = true
 
-  # On first boot the server reads where to copy the database from, with
-  # its permissions: both must exist before it starts.
-  depends_on = [aws_ssm_parameter.db_import_from, aws_iam_role_policy.api_db]
+  # On first boot the server may restore the newest backup from S3, so its
+  # permission to read the bucket must exist before it starts.
+  depends_on = [aws_iam_role_policy.api_db]
 
   # A newer image must not replace the running server by itself.
   lifecycle {

@@ -89,18 +89,10 @@ resource "aws_s3_bucket_policy" "db_backups" {
   policy = data.aws_iam_policy_document.db_backups_https_only.json
 }
 
-# During the move only: the database the new server copies from on its
-# first boot. The next change deletes it, together with RDS.
-resource "aws_ssm_parameter" "db_import_from" {
-  name        = "/khanalchess/db/import_from"
-  description = "Database the server copies from on first boot (the move from RDS)"
-  type        = "String"
-  value       = aws_db_instance.main.address
-}
-
-# Door 3: the server's backups, and where to copy the database from. The
-# parameter stays readable after it is deleted, so reading it then answers
-# "not found", not "access denied" (see infra/server/db-init.sh).
+# Door 3: the server's backups, and the parameter the move from RDS copied
+# from. That parameter is gone, but reading it stays allowed, so a new
+# server's first boot gets "not found" and restores the newest backup
+# instead of stopping on "access denied" (see infra/server/db-init.sh).
 data "aws_iam_policy_document" "api_db" {
   statement {
     sid       = "Backups"
