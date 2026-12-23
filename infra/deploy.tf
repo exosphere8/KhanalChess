@@ -62,6 +62,9 @@ resource "aws_ssm_document" "deploy" {
             # container is up. The server's start script has RUN_MIGRATIONS=0.
             - for i in $(seq 1 30); do docker exec khanalchess-api true 2>/dev/null && break; sleep 2; done
             - docker exec khanalchess-api python -m backend.migrate
+            # Old images are never used again (a rollback pulls its own), so
+            # free their space; a failed clean-up does not fail the deploy.
+            - docker image prune -af || true
             - echo "Deployed {{ Commit }}"
   DOC
 }

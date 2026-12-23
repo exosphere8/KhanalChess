@@ -22,8 +22,10 @@ resource "aws_instance" "api" {
   vpc_security_group_ids = [aws_security_group.api.id]
   iam_instance_profile   = aws_iam_instance_profile.api.name
 
+  # 10 GB holds the system, swap and the images, with old images and logs
+  # cleaned up; the database has its own disk (db-server.tf).
   root_block_device {
-    volume_size = 20
+    volume_size = 10
     volume_type = "gp3"
     encrypted   = true
   }

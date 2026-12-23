@@ -4,6 +4,12 @@
 set -euo pipefail
 
 dnf install -y docker
+# Cap each container's log at three files of 10 MB, so logs cannot fill
+# the disk (Docker keeps them forever by default).
+mkdir -p /etc/docker
+cat > /etc/docker/daemon.json <<'JSON'
+{"log-driver": "json-file", "log-opts": {"max-size": "10m", "max-file": "3"}}
+JSON
 systemctl enable --now docker
 
 # Swap: a safety net for the 1 GB of memory, which PostgreSQL now shares.

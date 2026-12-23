@@ -26,7 +26,7 @@ Status: ready to apply. Date: 2026-12-22.
 
 - A: keep RDS. Nothing to do, but it costs the most.
 - B: PostgreSQL in a container on the API server, its data on a separate
-  EBS disk, with nightly backups to S3. About $13.80 a month.
+  EBS disk, with nightly backups to S3. About $12.85 a month.
 - C: a cheaper managed database, such as Aurora Serverless v2 or a free
   plan outside AWS. Aurora's minimum costs more than RDS, and outside AWS
   the database leaves the private network.
@@ -71,14 +71,18 @@ by mistake.
 | ------------------------------------- | ---------- |
 | EC2 t4g.micro                         | $7.74      |
 | Public IPv4                           | $3.65      |
-| EC2 disk, 20 GB gp3                   | $1.92      |
+| EC2 disk, 10 GB gp3                   | $0.96      |
 | Database disk, 5 GB gp3               | $0.48      |
 | S3 backups, 14 copies of a few MB     | under $0.01 |
-| Total                                 | about $13.80 |
+| Total                                 | about $12.85 |
 
-About $20.50 a month less, or 60%. The credits then last past the end of
+About $21.50 a month less, or 63%. The credits then last past the end of
 the free plan. The account must still move to the paid plan before
 8 May 2027, or AWS closes it.
+
+The server's own disk drops from 20 GB to 10 GB: the database has its
+own disk now, each deploy deletes the images it replaced, and Docker
+keeps at most 30 MB of logs a container.
 
 ## Trade-offs
 
