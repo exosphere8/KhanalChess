@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 
 type Props = {
   // The position shown and the last one, counted in moves from the start.
@@ -14,7 +14,10 @@ type Props = {
 // The arrow keys do the same (Home and End too), and the space bar plays
 // or pauses, unless you are typing.
 export default function MoveNav({ index, last, onGo, playing, onPlay }: Props) {
-  useEffect(() => {
+  // A layout effect, so the listener knows the new position the moment it
+  // is drawn: a key pressed just after a game loads (End, say) must already
+  // see all of its moves, not the empty board from before.
+  useLayoutEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target;
       if (target instanceof Element && target.closest("input, textarea, select, [contenteditable]")) return;

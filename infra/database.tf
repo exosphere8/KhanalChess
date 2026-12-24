@@ -1,5 +1,7 @@
-# The database: PostgreSQL on RDS, in the two private subnets. Only the API
-# server can reach it.
+# The old database: PostgreSQL on RDS, in the two private subnets. Only the
+# API server can reach it. The database now runs on the API server
+# (db-server.tf); RDS stays until the move is checked, then the next change
+# deletes it, with a final snapshot.
 
 resource "aws_db_subnet_group" "main" {
   name        = "khanalchess-db"
@@ -55,8 +57,9 @@ resource "aws_db_instance" "main" {
   maintenance_window         = "sun:20:45-sun:21:15"
   auto_minor_version_upgrade = true
 
-  # Hard to delete by mistake, and a last snapshot if it is deleted.
-  deletion_protection       = true
+  # Off, so the next change can delete it; prevent_destroy below still stops
+  # a mistaken delete until then. A last snapshot is kept when it goes.
+  deletion_protection       = false
   skip_final_snapshot       = false
   final_snapshot_identifier = "khanalchess-db-final"
   copy_tags_to_snapshot     = true
@@ -64,10 +67,16 @@ resource "aws_db_instance" "main" {
   tags = {
     Name = "khanalchess-db"
   }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
-# The same password, for the API server to read at startup. A SecureString
-# in the standard tier is free.
+# The same password, for the API server and the database on it to read at
+# startup. A SecureString in the standard tier is free. A new password
+# (db_password_version) reaches the database on the server only through
+# ALTER ROLE, as the docs say.
 resource "aws_ssm_parameter" "db_password" {
   name             = "/khanalchess/db/password"
   description      = "KhanalChess database master password"
