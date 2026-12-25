@@ -1,0 +1,58 @@
+/* The Christmas theme's moving extras (Christmas.tsx). Only Santa can be
+   touched; everything else lets touches through to the page. */
+.xmas-snow { position: fixed; inset: 0; z-index: 25; width: 100%; height: 100%; pointer-events: none; }
+.xmas-snow.behind { z-index: -1; }
+
+/* A string of lights along the top; the two halves blink in turn. */
+.xmas-lights { position: fixed; inset: 0 0 auto; z-index: 26; height: 26px; pointer-events: none; }
+.xmas-lights::before, .xmas-lights::after { content: ""; position: absolute; inset: 0; background-size: 120px 26px; animation: xmas-blink 1.6s ease-in-out infinite alternate; }
+.xmas-lights::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 26'%3E%3Cpath d='M0 1Q60 21 120 1' fill='none' stroke='%2308190F' stroke-width='2'/%3E%3Cellipse cx='15' cy='10' rx='3.5' ry='5' fill='%23FF5A4F'/%3E%3Cellipse cx='75' cy='15.5' rx='3.5' ry='5' fill='%236FD98A'/%3E%3C/svg%3E"); }
+.xmas-lights::after { animation-delay: -1.6s; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 26'%3E%3Cellipse cx='45' cy='15.5' rx='3.5' ry='5' fill='%23FFD35C'/%3E%3Cellipse cx='105' cy='10' rx='3.5' ry='5' fill='%2369BDF2'/%3E%3C/svg%3E"); }
+@keyframes xmas-blink { from { opacity: 1; } to { opacity: 0.35; } }
+
+.xmas-santa {
+  position: fixed; top: var(--top); left: 0; z-index: 27;
+  width: clamp(15rem, 32vw, 24rem); padding: 0; border: 0; background: none;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  animation: xmas-fly 13s linear both;
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.35));
+}
+.xmas-santa svg, .xmas-elf { display: block; width: 100%; overflow: visible; }
+/* He pulls back a little, then he is gone. */
+.xmas-santa.dash { animation: xmas-dash 1s cubic-bezier(0.7, -0.35, 0.9, 0.5) both; }
+.xmas-santa.dash .xmas-leg, .xmas-santa.dash .xmas-hop { animation-duration: 160ms; }
+@keyframes xmas-fly { from { transform: translateX(-100%); } to { transform: translateX(100vw); } }
+@keyframes xmas-dash { from { transform: translateX(var(--from)); } to { transform: translateX(120vw) translateY(-6vh) rotate(-6deg); } }
+
+.xmas-bob { animation: xmas-bob 1.8s ease-in-out infinite alternate; }
+@keyframes xmas-bob { from { transform: translateY(-5px) rotate(-1.5deg); } to { transform: translateY(5px) rotate(1deg); } }
+.xmas-hop { animation: xmas-hop 480ms ease-in-out infinite alternate; }
+@keyframes xmas-hop { from { transform: translateY(2px); } to { transform: translateY(-4px); } }
+.xmas-leg { transform-box: fill-box; transform-origin: 50% 0; animation: xmas-leg 480ms ease-in-out infinite alternate; }
+.xmas-leg.back { animation-direction: alternate-reverse; }
+@keyframes xmas-leg { from { transform: rotate(-26deg); } to { transform: rotate(26deg); } }
+.xmas-wave { transform-box: fill-box; transform-origin: 0 0; animation: xmas-wave 600ms ease-in-out infinite alternate; }
+@keyframes xmas-wave { from { transform: rotate(-10deg); } to { transform: rotate(12deg); } }
+
+.xmas-party { position: fixed; z-index: 28; pointer-events: none; }
+.xmas-hohoho {
+  position: absolute; bottom: clamp(2.4rem, 5vw, 3.8rem); translate: -50% 0; white-space: nowrap;
+  padding: 0.3rem 1.1rem 0.5rem; border-radius: 1.5rem; background: #fff; color: #B71C1C;
+  font: 700 2rem "Dancing Script", cursive; box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.4);
+  animation: xmas-pop 2.4s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes xmas-pop { 0% { opacity: 0; scale: 0.3; } 15%, 80% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1; } }
+.xmas-gift { position: absolute; left: -14px; top: 10px; width: 28px; animation: xmas-drop 2.1s cubic-bezier(0.4, 0, 0.9, 0.7) both; }
+@keyframes xmas-drop { 0% { opacity: 0; transform: none; } 10% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--drift), 75vh) rotate(var(--turn)); } }
+
+.xmas-elves { position: fixed; left: 0; bottom: 0; z-index: 27; display: flex; gap: 0.6rem; pointer-events: none; animation: xmas-run 9s linear both; }
+.xmas-elf { width: 3.1rem; animation: xmas-skip 300ms ease-out infinite alternate; }
+.xmas-elf:nth-child(2) { animation-delay: -100ms; }
+.xmas-elf:nth-child(3) { animation-delay: -200ms; }
+.xmas-elf .xmas-leg { animation-duration: 260ms; }
+@keyframes xmas-run { from { transform: translateX(-100%); } to { transform: translateX(100vw); } }
+@keyframes xmas-skip { from { transform: none; } to { transform: translateY(-9px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-lights::before, .xmas-lights::after { animation: none; }
+}
