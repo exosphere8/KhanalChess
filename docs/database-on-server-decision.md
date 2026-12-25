@@ -1,6 +1,6 @@
 # Database on the server decision record
 
-Status: ready to apply. Date: 2026-12-22.
+Status: applied in two changes. Date: 2026-12-22.
 
 ## Context
 
@@ -140,10 +140,35 @@ console, open the instance, Connect, Session Manager, then run
 `sudo tail -n 60 /var/log/cloud-init-output.log`. RDS is untouched until
 the next change, so the data is safe.
 
-## Next change: remove RDS
+## Second change: remove RDS
 
-Once the site has run on the new database for a day and a backup is in
-S3, a second change deletes RDS ($21 a month), its subnet group and
-security group, and the /khanalchess/db/import_from parameter. RDS keeps
-its final snapshot, khanalchess-db-final, which costs cents a month and
-can go after a few weeks.
+Once the site has run on the new database and a backup is in S3, a
+second change deletes RDS ($21 a month), its subnet group, its security
+group, the two private subnets it needed, and the
+/khanalchess/db/import_from parameter. The server's permission to read
+that parameter stays, so a new server's first boot gets "not found" and
+restores the newest backup. Nothing on the server changes, so it is not
+replaced.
+
+RDS leaves its final snapshot, khanalchess-db-final, which costs cents a
+month. Delete it in the RDS console once the site has run well for a few
+weeks.
+
+To apply it:
+
+```bash
+terraform -chdir=infra plan
+```
+
+The plan should destroy aws_db_instance.main, aws_db_subnet_group.main,
+aws_security_group.db, aws_vpc_security_group_ingress_rule.db_from_api,
+aws_subnet.private_a, aws_subnet.private_b and
+aws_ssm_parameter.db_import_from, and change or replace nothing else.
+Then:
+
+```bash
+terraform -chdir=infra apply
+```
+
+Deleting RDS takes about 5 to 10 minutes, as AWS takes the final snapshot
+first.

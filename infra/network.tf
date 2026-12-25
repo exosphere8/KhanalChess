@@ -1,5 +1,5 @@
-# The network in Sydney: one public subnet for the API server, two private
-# subnets for the database. No NAT gateway.
+# The network in Sydney: one public subnet for the API server, which also
+# runs the database. No NAT gateway.
 
 data "aws_availability_zones" "available" {
   state = "available"
@@ -30,26 +30,6 @@ resource "aws_subnet" "public" {
 
   tags = {
     Name = "khanalchess-public"
-  }
-}
-
-resource "aws_subnet" "private_a" {
-  vpc_id            = aws_vpc.main.id
-  cidr_block        = "10.0.11.0/24"
-  availability_zone = data.aws_availability_zones.available.names[0]
-
-  tags = {
-    Name = "khanalchess-private-a"
-  }
-}
-
-resource "aws_subnet" "private_b" {
-  vpc_id            = aws_vpc.main.id
-  cidr_block        = "10.0.12.0/24"
-  availability_zone = data.aws_availability_zones.available.names[1]
-
-  tags = {
-    Name = "khanalchess-private-b"
   }
 }
 
@@ -100,19 +80,4 @@ resource "aws_vpc_security_group_egress_rule" "api_all" {
   description       = "Anything out"
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "-1"
-}
-
-resource "aws_security_group" "db" {
-  name        = "khanalchess-db"
-  description = "KhanalChess database"
-  vpc_id      = aws_vpc.main.id
-}
-
-resource "aws_vpc_security_group_ingress_rule" "db_from_api" {
-  security_group_id            = aws_security_group.db.id
-  description                  = "PostgreSQL from the API server only"
-  referenced_security_group_id = aws_security_group.api.id
-  ip_protocol                  = "tcp"
-  from_port                    = 5432
-  to_port                      = 5432
 }
