@@ -8,11 +8,10 @@ data "aws_ssm_parameter" "al2023_arm64" {
 data "aws_region" "current" {}
 
 locals {
-  # The images a new server starts with: the last deploy before the database
-  # moved onto the server (#152).
+  # The images a new server starts with: a recent deploy (#161).
   # Later deploys change the tags on the server, not here.
-  api_image = "ghcr.io/exosphere8/khanalchess:5346dd9a06016bcdfca10c5807a008ab29845dd8"
-  web_image = "ghcr.io/exosphere8/khanalchess-frontend:5346dd9a06016bcdfca10c5807a008ab29845dd8"
+  api_image = "ghcr.io/exosphere8/khanalchess:1f140d383a339a841ac08650baaa0eb0c7bed0f8"
+  web_image = "ghcr.io/exosphere8/khanalchess-frontend:1f140d383a339a841ac08650baaa0eb0c7bed0f8"
 }
 
 resource "aws_instance" "api" {

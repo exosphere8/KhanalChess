@@ -219,18 +219,27 @@ UNIT
 
 systemctl daemon-reload
 
-# The database first, filled once (from the old RDS database during the
-# move, else from the newest backup), then the site.
+# The database first, filled once (from the newest backup, when its disk is
+# new), then the site.
 docker pull -q "${postgres_image}"
 systemctl enable --now khanalchess-db
 /usr/local/bin/khanalchess-db-init
+
+# Nightly backups from here on, whatever happens to the steps below.
+systemctl enable --now khanalchess-backup.timer
+
+# Download the images before the services start, so that the wait below is
+# only for the API to start: on this small server a download can take
+# longer than a minute.
+docker pull -q "${image}"
+docker pull -q "${web_image}"
+docker pull -q "${caddy_image}"
 systemctl enable --now khanalchess-api khanalchess-web khanalchess-caddy
 
 # New migrations, as a deploy applies them (the start script has
 # RUN_MIGRATIONS=0).
-for _ in $(seq 1 30); do docker exec khanalchess-api true 2>/dev/null && break; sleep 2; done
+for _ in $(seq 1 90); do docker exec khanalchess-api true 2>/dev/null && break; sleep 2; done
 docker exec khanalchess-api python -m backend.migrate
 
-# A first backup now, then one every night.
-systemctl enable --now khanalchess-backup.timer
+# A first backup now; the timer makes the rest.
 systemctl start khanalchess-backup.service || echo "The first backup failed; the timer tries again tonight." >&2
