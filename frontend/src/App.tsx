@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import About from "./About";
 import Analysis from "./Analysis";
 import { API_URL, getMe, logout, type User } from "./api";
@@ -17,6 +17,7 @@ import Puzzles from "./Puzzles";
 import Settings from "./Settings";
 import { PlayerPage, Profile } from "./Profile";
 import TabBar from "./TabBar";
+import { useHash } from "./useHash";
 
 // The hash picks the screen (# home, #new, #play, #play-friend, #online,
 // #online/3, #join/<code>, #profile, #friends, #leaderboard, #player/12,
@@ -24,12 +25,7 @@ import TabBar from "./TabBar";
 // #review/bot/4/report (the review from the end of a game, which starts
 // the report by itself),
 // #analysis, #analysis/e2e4.e7e5, #settings, #more, #about), so the back
-// button works without a router.
-const subscribe = (onChange: () => void) => {
-  window.addEventListener("hashchange", onChange);
-  return () => window.removeEventListener("hashchange", onChange);
-};
-const getHash = () => window.location.hash;
+// button works without a router (useHash.ts).
 
 // A player or challenge link opened before signing in, kept for after.
 const PENDING = "kc-after-sign-in";
@@ -41,7 +37,7 @@ const ANALYSIS = /^#analysis(?:\/((?:[a-h][1-8][a-h][1-8][qrbn]?)(?:\.[a-h][1-8]
 const PUZZLES = /^#puzzles(?:\/(daily|\d{1,9}))?$/;
 
 export default function App() {
-  const hash = useSyncExternalStore(subscribe, getHash);
+  const hash = useHash();
   // undefined while we ask the server, null when nobody is signed in.
   const [me, setMe] = useState<User | null | undefined>(undefined);
 

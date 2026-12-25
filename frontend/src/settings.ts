@@ -10,7 +10,7 @@ export const THEMES = [
   { id: "mc4", name: "Midnight Croissant 4", note: "Forest green, gold and ivory" },
   { id: "mc5", name: "Midnight Croissant 5", note: "Plum, copper and pearl" },
   { id: "halloween", name: "Halloween", note: "Midnight purple, pumpkins and ghosts" },
-  { id: "christmas", name: "Christmas", note: "Pine green, snow and red ornaments" },
+  { id: "christmas", name: "Christmas", note: "Pine green, falling snow, Santa and his elves" },
 ] as const;
 export type Theme = (typeof THEMES)[number]["id"];
 

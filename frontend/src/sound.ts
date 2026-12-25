@@ -18,7 +18,10 @@ export type Sound =
   | "notify"
   | "illegal"
   | "correct"
-  | "wrong";
+  | "wrong"
+  | "jingle"
+  | "hohoho"
+  | "elves";
 
 let context: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
@@ -48,6 +51,8 @@ if (typeof window !== "undefined") {
     if (ctx?.state === "suspended") void ctx.resume();
   };
   window.addEventListener("pointerdown", wake, { passive: true });
+  // For a finger, browsers count the touch only when it lifts.
+  window.addEventListener("pointerup", wake, { passive: true });
   window.addEventListener("keydown", wake);
 }
 
@@ -93,10 +98,55 @@ function tone(ctx: AudioContext, at: number, freq: number, length: number, loud:
   osc.stop(at + length + 0.02);
 }
 
+// One "ho" of Santa's laugh: a breath, then a low voice shaped by the three
+// resonances of an open "oh".
+function ho(ctx: AudioContext, at: number, pitch: number, length: number) {
+  const breath = ctx.createBufferSource();
+  breath.buffer = noise;
+  const air = ctx.createBiquadFilter();
+  air.type = "bandpass";
+  air.frequency.value = 900;
+  const puff = ctx.createGain();
+  puff.gain.setValueAtTime(0.0001, at);
+  puff.gain.exponentialRampToValueAtTime(0.14, at + 0.03);
+  puff.gain.exponentialRampToValueAtTime(0.0001, at + 0.1);
+  breath.connect(air).connect(puff).connect(ctx.destination);
+  breath.start(at);
+  breath.stop(at + 0.12);
+
+  const voice = ctx.createOscillator();
+  voice.type = "sawtooth";
+  voice.frequency.setValueAtTime(pitch * 1.15, at + 0.04);
+  voice.frequency.exponentialRampToValueAtTime(pitch * 0.82, at + length);
+  const loud = ctx.createGain();
+  loud.gain.setValueAtTime(0.0001, at + 0.04);
+  loud.gain.exponentialRampToValueAtTime(0.5, at + 0.09);
+  loud.gain.setValueAtTime(0.5, at + length * 0.5);
+  loud.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  for (const [freq, share] of [[430, 1], [780, 0.55], [2500, 0.08]]) {
+    const mouth = ctx.createBiquadFilter();
+    mouth.type = "bandpass";
+    mouth.frequency.value = freq;
+    mouth.Q.value = 5;
+    const level = ctx.createGain();
+    level.gain.value = share;
+    voice.connect(mouth).connect(level).connect(loud);
+  }
+  loud.connect(ctx.destination);
+  voice.start(at + 0.04);
+  voice.stop(at + length + 0.02);
+}
+
+// Sounds the page makes by itself, not in answer to a touch.
+const UNASKED: Sound[] = ["jingle", "elves"];
+
 export function play(sound: Sound) {
   if (!getSettings().sound) return;
   const ctx = audio();
   if (!ctx) return;
+  // Before the first touch the browser keeps sound off. These would wait
+  // and then ring late, so they are left out.
+  if (ctx.state !== "running" && UNASKED.includes(sound)) return;
   if (ctx.state === "suspended") void ctx.resume();
   const t = ctx.currentTime + 0.005;
   switch (sound) {
@@ -151,6 +201,21 @@ export function play(sound: Sound) {
     case "wrong":
       tone(ctx, t, 220, 0.16, 0.1, "triangle");
       tone(ctx, t + 0.12, 185, 0.25, 0.1, "triangle");
+      break;
+    case "jingle":
+      // Sleigh bells: quick shakes of a few high notes, every other one softer.
+      for (let i = 0; i < 10; i++) {
+        for (const f of [2960, 3951, 5274]) tone(ctx, t + i * 0.14, f, 0.13, i % 2 ? 0.009 : 0.018);
+      }
+      break;
+    case "hohoho":
+      ho(ctx, t, 128, 0.32);
+      ho(ctx, t + 0.36, 120, 0.32);
+      ho(ctx, t + 0.72, 106, 0.55);
+      for (let i = 0; i < 8; i++) tone(ctx, t + 0.9 + i * 0.09, i % 2 ? 3951 : 2960, 0.12, 0.018);
+      break;
+    case "elves":
+      [1568, 1975.5, 1760, 2349.3].forEach((f, i) => tone(ctx, t + i * 0.09, f, 0.12, 0.03, "triangle"));
       break;
   }
 }

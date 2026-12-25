@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import Holiday from "./Holiday";
 import { followTheme } from "./settings";
 import "./style.css";
 
@@ -15,5 +16,6 @@ if (!root) {
 createRoot(root).render(
   <StrictMode>
     <App />
+    <Holiday />
   </StrictMode>,
 );
