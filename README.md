@@ -129,7 +129,7 @@ on AWS in Sydney.
 
 ```mermaid
 flowchart LR
-    pr["Pull request"] --> checks["Six checks:<br/>test, lint, docker,<br/>docker-arm64,<br/>frontend, gitleaks"]
+    pr["Pull request"] --> checks["Seven checks:<br/>test, lint, docker,<br/>docker-arm64,<br/>frontend, gitleaks,<br/>terraform"]
     checks --> merge["Squash merge<br/>to main"]
     merge --> publish["Publish images<br/>to GHCR<br/>(amd64 + arm64)"]
     publish --> deploy["Deploy through SSM<br/>(GitHub OIDC,<br/>no stored keys)"]
@@ -139,7 +139,7 @@ flowchart LR
     monitor["UptimeRobot"] -.->|"checks /health/db<br/>every 5 minutes"| live
 ```
 
-Every pull request runs six checks in GitHub Actions:
+Every pull request runs seven checks in GitHub Actions:
 
 - test: pytest against a real PostgreSQL service, including the migrations
 - lint: ruff on the whole repository
@@ -147,6 +147,7 @@ Every pull request runs six checks in GitHub Actions:
 - docker-arm64: the same build and smoke test on a native ARM runner
 - frontend: install, dependency audit, lint, type check, tests and build
 - gitleaks: scans for committed secrets
+- terraform: checks Terraform formatting and validity
 
 Two more jobs run only after a merge to main:
 
@@ -175,7 +176,7 @@ every five minutes and emails me when it fails.
 
 The main branch is protected: a pull request is required, only squash merges
 are allowed, force pushes are blocked, the branch must be up to date, and
-all six checks must pass.
+all seven checks must pass.
 
 ## On AWS
 
@@ -223,8 +224,8 @@ The frontend followed on 13 December 2026 (docs/frontend-aws-decision.md),
 and Google sign-in moved to khanalchess.com. Nothing runs on Render any
 more.
 
-Cost, read from the AWS Price List API: about $34 a month (server $13.31,
-database $21.01), paid from credits.
+Cost, read from the AWS Price List API: about $13 a month, down from about
+$34 while the database ran on RDS. It is paid from credits.
 
 ## How I work
 
@@ -237,7 +238,7 @@ database $21.01), paid from credits.
   confirm the new tests really ran against PostgreSQL, because a green mark
   can hide skipped tests. In CI a missing database fails the tests instead of
   skipping them. After the first automatic deploy I checked Render's deploy
-  list for the commit hash, not just the green job.
+  list (before the AWS move) for the commit hash, not just the green job.
 - Supply chain care: exact version pins, Dependabot with a 14-day cooldown,
   a dependency audit in CI, and gitleaks.
 - A dependency bump that touches the live API gets its tests run locally
